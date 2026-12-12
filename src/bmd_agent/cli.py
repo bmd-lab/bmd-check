@@ -56,6 +56,7 @@ from bmd_agent.resources.compute import (
     compute_policy_alignment,
     compute_policy_not_configured,
     inspect_compute_capabilities,
+    new_calculation_modifier_availability,
     observe_compute_policies,
     supported_modifier_combinations,
 )
@@ -797,6 +798,7 @@ def print_compute_capabilities(capabilities: ComputeCapabilities) -> None:
         print()
 
     print("Supported capabilities:")
+    admission = capabilities.new_calculation_admission
     for capability in capabilities.capabilities:
         theory = _display_theory(capability["theory"])
         stage = _display_stage(capability["stage_type"])
@@ -806,19 +808,119 @@ def print_compute_capabilities(capabilities: ComputeCapabilities) -> None:
             capability["stage_type"],
             capability["theory"],
         )
-        if combinations is not None:
-            sets = ", ".join(
-                "+".join(sorted(combination)) if combination else "no modifiers"
-                for combination in combinations
+        if admission is None:
+            # Historical producers: stage_modifier_support was the only declaration.
+            if combinations is not None:
+                _print_capability_detail(
+                    f"accepted modifier sets: {_display_modifier_sets(combinations)}"
+                )
+            continue
+
+        availability = new_calculation_modifier_availability(
+            capabilities,
+            capability["stage_type"],
+            capability["theory"],
+        )
+        if availability is None:
+            if combinations is not None:
+                _print_capability_detail(
+                    "implemented modifier sets (availability for new calculations not "
+                    f"declared by this BMD Compute producer): {_display_modifier_sets(combinations)}"
+                )
+            continue
+        _print_capability_detail(
+            "available for new calculations: "
+            f"{_display_modifier_sets(availability.available_for_new_calculations)}"
+        )
+        by_codes: dict[tuple[str, ...], list[frozenset[str]]] = {}
+        for legacy in availability.legacy_record_only:
+            by_codes.setdefault(legacy.diagnostic_codes, []).append(legacy.modifiers)
+        for codes, sets in by_codes.items():
+            refusal = f"; refused with {', '.join(codes)}" if codes else ""
+            _print_capability_detail(
+                "implemented, legacy-record-only (NOT available for new calculations"
+                f"{refusal}): {_display_modifier_sets(sets)}"
             )
-            for index, line in enumerate(
-                textwrap.wrap(f"accepted modifier sets: {sets}", width=70) or [""]
-            ):
-                print(f"         {line}" if index == 0 else f"           {line}")
     if capabilities.stage_modifier_support is None:
         print()
         print("Stage-local modifier support:")
         print("  not declared by this BMD Compute producer")
+
+    if admission is not None:
+        _print_new_calculation_admission(admission)
+    if capabilities.experimental_capabilities is not None:
+        _print_experimental_capabilities(capabilities.experimental_capabilities)
+    if capabilities.validation is not None:
+        _print_compute_validation(capabilities.validation)
+
+
+def _display_modifier_sets(combinations) -> str:
+    return ", ".join(
+        "+".join(sorted(combination)) if combination else "no modifiers"
+        for combination in combinations
+    )
+
+
+def _print_capability_detail(text: str) -> None:
+    for index, line in enumerate(textwrap.wrap(text, width=70) or [""]):
+        print(f"         {line}" if index == 0 else f"           {line}")
+
+
+def _print_wrapped(text: str, indent: str) -> None:
+    for line in textwrap.wrap(text, width=76, initial_indent=indent, subsequent_indent=indent):
+        print(line)
+
+
+def _print_new_calculation_admission(admission) -> None:
+    print()
+    policy = admission.get("policy_id")
+    version = admission.get("policy_version")
+    heading = "New-calculation admission"
+    if isinstance(policy, str):
+        heading += f" ({policy}" + (f" v{version})" if version is not None else ")")
+    print(f"{heading}:")
+    closed = admission.get("closed_combinations") or []
+    if not closed:
+        print("  closed combinations: none declared")
+    for entry in closed:
+        print(
+            f"  closed: {_display_theory(entry['theory'])} + {entry['modifier']}: "
+            f"{entry['status']} ({entry['diagnostic_code']})"
+        )
+        if isinstance(entry.get("message"), str):
+            _print_wrapped(entry["message"], "    ")
+    restriction = admission.get("phonon_workflow_restrictions")
+    if isinstance(restriction, dict) and isinstance(restriction.get("diagnostic_code"), str):
+        print(f"  phonon workflow restriction ({restriction['diagnostic_code']}):")
+        if isinstance(restriction.get("statement"), str):
+            _print_wrapped(restriction["statement"], "    ")
+
+
+def _print_experimental_capabilities(records) -> None:
+    print()
+    print("Experimental capabilities (outside the stage methodology above):")
+    if not records:
+        print("  none declared")
+    for record in records:
+        label = record.get("label")
+        print(f"  {record['id']}" + (f": {label}" if isinstance(label, str) else ""))
+        statuses = [f"status {record['status']}"]
+        for field in ("validation_status", "methodology_status"):
+            if isinstance(record.get(field), str):
+                statuses.append(f"{field} {record[field]}")
+        print(f"    {'; '.join(statuses)}")
+        if isinstance(record.get("validation_statement"), str):
+            _print_wrapped(record["validation_statement"], "    ")
+
+
+def _print_compute_validation(validation) -> None:
+    print()
+    print("Validation (as declared by BMD Compute):")
+    print(f"  status: {validation['status']}")
+    claims = validation["claims"]
+    print(f"  claims: {len(claims) if claims else 'none'}")
+    if isinstance(validation.get("statement"), str):
+        _print_wrapped(validation["statement"], "  ")
 
 
 def show_structure(directory: str, registry: ResourceRegistry | None = None) -> int:

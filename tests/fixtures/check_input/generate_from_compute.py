@@ -10,6 +10,12 @@ from backend.calculations.default_treatments import resolve_default_treatments
 from backend.calculations.input_reference import build_input_reference_payload
 from backend.generated_inputs import generated_input_stage_previews
 from backend.calculations.resources import normalize_execution_resources
+try:
+    # Compute after v1.0.0 freezes each relax/phonon stage's plane-wave cutoff on
+    # its Prepare path (main.resolve_workflow_for_structure) before any preview.
+    from main import with_plane_wave_cutoffs
+except ImportError:  # older Compute checkouts (e.g. v1.0.0 a746155) have no such step
+    with_plane_wave_cutoffs = None
 
 def si(): return Structure(Lattice([[0,2.715,2.715],[2.715,0,2.715],[2.715,2.715,0]]), ["Si","Si"], [[0,0,0],[.25,.25,.25]])
 def graphite(): return Structure(Lattice.hexagonal(2.464, 6.711), ["C"]*4, [[0,0,.25],[0,0,.75],[1/3,2/3,.25],[2/3,1/3,.75]])
@@ -24,9 +30,15 @@ def request(poscar, stage, theory, modifiers):
                               "label": None, "recipe": None}}
 
 cases, references = {}, []
-def add_case(name, structure, desired, stage_index, reference_requests):
+def add_case(name, structure, desired, stage_type, reference_requests):
+    # The stage is selected by its type in Compute's Desired Output workflow, not by
+    # position: the position changed when Compute adopted its two-pass relaxation.
+    stage_index = 1 + [s.stage_type.value for s in desired_output_workflow_spec(desired).stages].index(stage_type)
     resolution = resolve_default_treatments(structure, desired_output_workflow_spec(desired), desired_output=desired)
-    preview = generated_input_stage_previews(structure, resolution.resolved_workflow,
+    workflow = resolution.resolved_workflow
+    if with_plane_wave_cutoffs is not None:
+        workflow = with_plane_wave_cutoffs(structure, workflow)
+    preview = generated_input_stage_previews(structure, workflow,
         resources=normalize_execution_resources(None), potcar_functional="PBE_64")[stage_index - 1]
     stage = preview["stage_spec"]
     iset = preview["input_set"]
@@ -44,12 +56,12 @@ def add_case(name, structure, desired, stage_index, reference_requests):
         references.append({"case": name, "request": req,
                            "payload": build_input_reference_payload(req, repo_root=compute_root)})
 
-add_case("si_pbe_static", si(), "energy_only", 1, [("static", "pbe", [])])
-add_case("graphite_auto_d3", graphite(), "energy_only", 1, [("static", "pbe", [])])
-add_case("pbte_auto_soc", pbte(), "energy_only", 1, [("static", "pbe", []), ("static", "pbe", ["soc"]), ("relax", "pbe", ["soc"]), ("static", "pbe", ["not_a_modifier"])])
-add_case("nio_auto_spin", nio(), "energy_only", 1, [("static", "pbe", [])])
-add_case("si_hse06_dos_stage", si(), "electronic_dos", 3, [("dos", "hse06", [])])
-add_case("si_hse06_band_stage", si(), "electronic_band_structure", 3, [("band_structure", "hse06", [])])
+add_case("si_pbe_static", si(), "energy_only", "static", [("static", "pbe", [])])
+add_case("graphite_auto_d3", graphite(), "energy_only", "static", [("static", "pbe", [])])
+add_case("pbte_auto_soc", pbte(), "energy_only", "static", [("static", "pbe", []), ("static", "pbe", ["soc"]), ("relax", "pbe", ["soc"]), ("static", "pbe", ["not_a_modifier"])])
+add_case("nio_auto_spin", nio(), "energy_only", "static", [("static", "pbe", [])])
+add_case("si_hse06_dos_stage", si(), "electronic_dos", "dos", [("dos", "hse06", [])])
+add_case("si_hse06_band_stage", si(), "electronic_band_structure", "band_structure", [("band_structure", "hse06", [])])
 out.write_text(json.dumps({"cases": cases, "references": references}, indent=1, sort_keys=True) + "\n")
 print({r["case"] + ":" + ",".join(r["request"]["workflow_spec"]["stages"][0]["modifiers"]): r["payload"]["status"] for r in references})
 print({c: v["applied_treatments"] for c, v in cases.items()})

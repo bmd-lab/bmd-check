@@ -33,8 +33,12 @@ import test_input_check as base
 FIXTURE_DIR = Path(__file__).parent / "fixtures" / "check_input"
 FIXTURE = FIXTURE_DIR / "compute_generated_cases.json"
 DATA = json.loads(FIXTURE.read_text(encoding="utf-8"))
-# BMD Compute v1.0.0; generation provenance recorded in each payload.
-COMPUTE_COMMIT = "a746155b487f903a167eca6b3c92e860aaf8c7f5"
+# BMD Compute main f428ed0; generation provenance recorded in each payload.
+COMPUTE_COMMIT = "f428ed065a42cd2037de94f46f590de4495debcb"
+# BMD Compute v1.0.0, the previous current fixture, kept as a historical one.
+HISTORICAL_V1_COMMIT = "a746155b487f903a167eca6b3c92e860aaf8c7f5"
+HISTORICAL_V1_FIXTURE = FIXTURE_DIR / "historical_a746155" / "compute_generated_cases.json"
+HISTORICAL_V1_DATA = json.loads(HISTORICAL_V1_FIXTURE.read_text(encoding="utf-8"))
 HISTORICAL_FIXTURE = FIXTURE_DIR / "historical_47546ad" / "compute_generated_cases.json"
 HISTORICAL_DATA = json.loads(HISTORICAL_FIXTURE.read_text(encoding="utf-8"))
 RETIRED_CLASSIFICATIONS = ("COMPLIANT", "NONSTANDARD", "SUPPORTED BUT", "UNSUPPORTED")
@@ -88,9 +92,10 @@ def test_fixture_identity_matches_source_record():
     source = (FIXTURE_DIR / "SOURCE.md").read_text(encoding="utf-8")
     assert hashlib.sha256(FIXTURE.read_bytes()).hexdigest() in source
     assert hashlib.sha256(HISTORICAL_FIXTURE.read_bytes()).hexdigest() in source
+    assert hashlib.sha256(HISTORICAL_V1_FIXTURE.read_bytes()).hexdigest() in source
 
 
-def test_current_fixture_was_generated_by_compute_v1():
+def test_current_fixture_was_generated_by_current_compute():
     commits = {item["payload"]["producer"]["source"]["commit"] for item in DATA["references"]}
     assert commits == {COMPUTE_COMMIT}
     assert {item["payload"]["producer"]["source"]["dirty"] for item in DATA["references"]} == {False}
@@ -171,6 +176,29 @@ def test_nio_automatic_spin_and_dft_u_input_differs_from_modifier_free_reference
     assert "Desired Output automatic-treatment resolution: not applied" in observation.reference_description
     assert not any("dft+u" in item.lower() or "dft_u" in item.lower() for item in observation.limitations)
     assert not any("automatic dft+u" in item.lower() for item in observation.reference_description)
+
+
+def test_historical_a746155_v1_reference_payloads_still_parse():
+    # Compute v1.0.0 (still deployed on some services) payloads stay readable.
+    from bmd_agent.resources.input_reference import parse_input_reference_payload
+
+    statuses = {
+        parse_input_reference_payload(json.dumps(item["payload"])).status
+        for item in HISTORICAL_V1_DATA["references"]
+    }
+    assert statuses == {"ok", "unsupported", "error"}
+    ok = [item["payload"] for item in HISTORICAL_V1_DATA["references"] if item["payload"]["status"] == "ok"]
+    assert {payload["producer"]["source"]["commit"] for payload in ok} == {HISTORICAL_V1_COMMIT}
+    assert HISTORICAL_V1_DATA["cases"]["nio_auto_spin"]["applied_treatments"] == ["spin_polarized", "dft_u"]
+
+
+def test_hse06_dos_and_band_cases_are_the_dos_and_band_stages():
+    # The generator selects these stages by type; Compute's two-pass relaxation
+    # moved them from stage 3 (v1.0.0) to stage 4.
+    for data, index in ((DATA, 4), (HISTORICAL_V1_DATA, 3)):
+        assert data["cases"]["si_hse06_dos_stage"]["compute_stage"]["stage_type"] == "dos"
+        assert data["cases"]["si_hse06_band_stage"]["compute_stage"]["stage_type"] == "band_structure"
+        assert data["cases"]["si_hse06_dos_stage"]["stage_index"] == index
 
 
 def test_historical_47546ad_reference_payloads_still_parse(tmp_path):

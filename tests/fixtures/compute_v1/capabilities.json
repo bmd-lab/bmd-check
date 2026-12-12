@@ -12,6 +12,16 @@
         "status": "analysis_failed"
       }
     },
+    "phonon_workflows": {
+      "action": "reject_before_preview_preparation_or_submission",
+      "diagnostic_code": "phonons_structure_requires_unsupported_treatment",
+      "dispersion": "applied to the relax and the phonon force stage alike",
+      "excluded_treatments": [
+        "spin_polarized",
+        "soc",
+        "dft_u"
+      ]
+    },
     "scope": "BMD Compute executable methodology for BMD-managed Desired Output workflows: the automatic treatments BMD Compute applies",
     "source": "backend.calculations.default_treatments",
     "treatments": [
@@ -32,6 +42,10 @@
           {
             "stage_type": "static",
             "theory": "pbe"
+          },
+          {
+            "stage_type": "phonon_forces",
+            "theory": "pbe"
           }
         ],
         "consideration_id": "dispersion.two_dimensional_connectivity",
@@ -45,7 +59,7 @@
         "trigger_source": "backend.calculations.method_considerations"
       },
       {
-        "application": "every non-relaxation stage in the selected BMD-managed Desired Output workflow",
+        "application": "every non-relaxation PBE stage in the selected BMD-managed Desired Output workflow",
         "consideration_id": "soc.heavy_elements",
         "display_name": "Spin-Orbit Coupling (SOC)",
         "excluded_stage_types": [
@@ -54,6 +68,15 @@
         "executable": "vasp_ncl",
         "initial_magnetic_moments": "zero vector MAGMOM unless the structure contains an element in the spin method-consideration screen or the stage is Spin Polarised",
         "modifier": "soc",
+        "omission": {
+          "admission_policy_id": "bmd_compute.new_calculation_admission",
+          "admission_policy_version": 1,
+          "application_state": "omitted_unsupported_combination",
+          "reason": "HSE06 + SOC is not supported for new calculations (product-support limitation); SOC is omitted from HSE06 stages and the omission is recorded and shown as a red warning"
+        },
+        "omitted_theories": [
+          "hse06"
+        ],
         "support_guard": "backend.calculations.registry.validate_stage_spec",
         "trigger_source": "backend.calculations.method_considerations"
       },
@@ -166,6 +189,72 @@
       "applicable_theory_amendments": {},
       "base_bmd_incar_amendments": {
         "executable_defaults": {
+          "ENAUG": null,
+          "GGA": null,
+          "IBRION": -1,
+          "ISIF": null,
+          "ISMEAR": 0,
+          "ISPIN": 1,
+          "LDAU": null,
+          "LDAUJ": null,
+          "LDAUL": null,
+          "LDAUPRINT": null,
+          "LDAUTYPE": null,
+          "LDAUU": null,
+          "LMAXMIX": null,
+          "LMIXTAU": null,
+          "NSW": 0,
+          "SIGMA": 0.2
+        }
+      },
+      "implementation_source": {
+        "resource_policy": "backend.calculations.resource_policy",
+        "stage_definition": "backend.calculations.vasp_stage_definitions",
+        "theory_policy": "backend.calculations.theory_policy",
+        "workflow_builder": "backend.workflows"
+      },
+      "kpoints_policy": {
+        "default_parameters": {
+          "reciprocal_density": 100
+        },
+        "description": "Uses atomate2's PhononDisplacementMaker k-point density for each displaced supercell.",
+        "mode": "reciprocal_density"
+      },
+      "resource_policy": {
+        "automatic_ncore_eligible": false,
+        "source": "backend.calculations.resource_policy.stage_allows_automatic_ncore"
+      },
+      "restart_policy": {
+        "description": "Phonon force stages take the relaxed structure of the immediately preceding PBE Geometry Optimisation stage. Phonopy (through atomate2) builds the supercell and displacements; each displacement force calculation starts from scratch (no WAVECAR or CHGCAR is carried over, because the supercell differs from the relaxed cell).",
+        "incar_amendments": {},
+        "requires_previous_stage": true
+      },
+      "scope": "BMD Compute executable calculation methodology: the stages, theories, settings and treatments this BMD Compute checkout implements and can execute",
+      "selected_atomate2": {
+        "extra_parameters": {
+          "auto_ispin": false,
+          "born_maker": null,
+          "custodian_policy": "backend.calculations.custodian_policy.phonon_force_run_vasp_kwargs",
+          "displacement_angstrom": 0.01,
+          "flow_maker": "atomate2.vasp.flows.phonons.PhononMaker",
+          "kpath_scheme": "seekpath",
+          "reciprocal_density": 100,
+          "supercell_min_length_angstrom": 10.0,
+          "symprec": 1e-05
+        },
+        "generator_mode": null,
+        "input_set_generator": "atomate2.vasp.sets.core.StaticSetGenerator",
+        "maker": "atomate2.vasp.jobs.phonons.PhononDisplacementMaker"
+      },
+      "stage_type": "phonon_forces",
+      "theory": null,
+      "theory_stage_bmd_incar_amendments": {},
+      "theory_supported_for_stage": null
+    },
+    {
+      "applicable_theory_amendments": {},
+      "base_bmd_incar_amendments": {
+        "executable_defaults": {
           "ADDGRID": true,
           "ALGO": "Fast",
           "EDIFF": 1e-06,
@@ -173,7 +262,9 @@
           "ENAUG": null,
           "ENCUT": 580,
           "GGA": null,
-          "LMIXTAU": null
+          "ISMEAR": 0,
+          "LMIXTAU": null,
+          "SIGMA": 0.2
         },
         "explicit_user_preserved_defaults": {
           "LAECHG": null,
@@ -497,6 +588,72 @@
       "applicable_theory_amendments": {},
       "base_bmd_incar_amendments": {
         "executable_defaults": {
+          "ENAUG": null,
+          "GGA": null,
+          "IBRION": -1,
+          "ISIF": null,
+          "ISMEAR": 0,
+          "ISPIN": 1,
+          "LDAU": null,
+          "LDAUJ": null,
+          "LDAUL": null,
+          "LDAUPRINT": null,
+          "LDAUTYPE": null,
+          "LDAUU": null,
+          "LMAXMIX": null,
+          "LMIXTAU": null,
+          "NSW": 0,
+          "SIGMA": 0.2
+        }
+      },
+      "implementation_source": {
+        "resource_policy": "backend.calculations.resource_policy",
+        "stage_definition": "backend.calculations.vasp_stage_definitions",
+        "theory_policy": "backend.calculations.theory_policy",
+        "workflow_builder": "backend.workflows"
+      },
+      "kpoints_policy": {
+        "default_parameters": {
+          "reciprocal_density": 100
+        },
+        "description": "Uses atomate2's PhononDisplacementMaker k-point density for each displaced supercell.",
+        "mode": "reciprocal_density"
+      },
+      "resource_policy": {
+        "automatic_ncore_eligible": false,
+        "source": "backend.calculations.resource_policy.stage_allows_automatic_ncore"
+      },
+      "restart_policy": {
+        "description": "Phonon force stages take the relaxed structure of the immediately preceding PBE Geometry Optimisation stage. Phonopy (through atomate2) builds the supercell and displacements; each displacement force calculation starts from scratch (no WAVECAR or CHGCAR is carried over, because the supercell differs from the relaxed cell).",
+        "incar_amendments": {},
+        "requires_previous_stage": true
+      },
+      "scope": "BMD Compute executable calculation methodology: the stages, theories, settings and treatments this BMD Compute checkout implements and can execute",
+      "selected_atomate2": {
+        "extra_parameters": {
+          "auto_ispin": false,
+          "born_maker": null,
+          "custodian_policy": "backend.calculations.custodian_policy.phonon_force_run_vasp_kwargs",
+          "displacement_angstrom": 0.01,
+          "flow_maker": "atomate2.vasp.flows.phonons.PhononMaker",
+          "kpath_scheme": "seekpath",
+          "reciprocal_density": 100,
+          "supercell_min_length_angstrom": 10.0,
+          "symprec": 1e-05
+        },
+        "generator_mode": null,
+        "input_set_generator": "atomate2.vasp.sets.core.StaticSetGenerator",
+        "maker": "atomate2.vasp.jobs.phonons.PhononDisplacementMaker"
+      },
+      "stage_type": "phonon_forces",
+      "theory": "pbe",
+      "theory_stage_bmd_incar_amendments": {},
+      "theory_supported_for_stage": true
+    },
+    {
+      "applicable_theory_amendments": {},
+      "base_bmd_incar_amendments": {
+        "executable_defaults": {
           "ADDGRID": true,
           "ALGO": "Fast",
           "EDIFF": 1e-06,
@@ -504,7 +661,9 @@
           "ENAUG": null,
           "ENCUT": 580,
           "GGA": null,
-          "LMIXTAU": null
+          "ISMEAR": 0,
+          "LMIXTAU": null,
+          "SIGMA": 0.2
         },
         "explicit_user_preserved_defaults": {
           "LAECHG": null,
@@ -567,7 +726,9 @@
           "ENAUG": null,
           "ENCUT": 580,
           "GGA": null,
-          "LMIXTAU": null
+          "ISMEAR": 0,
+          "LMIXTAU": null,
+          "SIGMA": 0.2
         },
         "explicit_user_preserved_defaults": {
           "LAECHG": null,
@@ -771,9 +932,369 @@
     "automatic_default_treatments": "Read-only policy describing BMD-managed Desired Output treatment resolution.",
     "base_stage_definitions": "Theory-neutral stage definitions from list_stage_definitions().",
     "capabilities": "Supported stage/theory descriptions from describe_stage(); unsupported combinations are not invented.",
+    "desired_outputs": "Every Desired Output identifier with its requested stage sequence, from the registry; structure-dependent resolution applies afterwards.",
+    "experimental_capabilities": "Implemented capabilities outside the stage methodology described in capabilities, with their status.",
     "modifier_policies": "Stage-local executable modifiers with controlled options; unsupported pairings are not invented.",
-    "stage_modifier_support": "Complete stage-local explicit modifier sets accepted by the BMD Compute registry for each supported stage/theory pair."
+    "new_calculation_admission": "Which implemented combinations are available for new calculations and which are legacy-record-only, from the admission policy.",
+    "protocols": "Workflow-level methodology that overrides stage-definition defaults for new calculations: the geometry relaxation protocol, the plane-wave cutoff rule and the adaptive geometry-convergence check.",
+    "release_identity": "Release tag and source revision of this checkout. Describes source code only; it is never evidence of what a running service executes.",
+    "stage_modifier_support": "Implemented internal stage combinations: every stage-local explicit modifier set the BMD Compute registry accepts for each supported stage/theory pair, including combinations kept only so historical records remain readable. Not a statement of availability for new calculations; see new_calculation_admission.",
+    "validation": "What this record asserts about scientific validation: it makes no validation claims."
   },
+  "desired_outputs": [
+    {
+      "browser_hidden": false,
+      "description": "Optimises the crystal structure and calculates its final total energy.",
+      "label": "Relaxed Energy",
+      "value": "relaxed_energy",
+      "workflow_mode": "bmd_managed_desired_output",
+      "workflow_spec": {
+        "label": null,
+        "recipe": "relaxed_energy",
+        "stages": [
+          {
+            "label": null,
+            "modifiers": [],
+            "options": {
+              "geometry_relaxation": {
+                "pass": 1,
+                "protocol": "bmd_compute.geometry_relaxation",
+                "version": 1
+              }
+            },
+            "stage_type": "relax",
+            "theory": "pbe"
+          },
+          {
+            "label": null,
+            "modifiers": [],
+            "options": {
+              "geometry_relaxation": {
+                "pass": 2,
+                "protocol": "bmd_compute.geometry_relaxation",
+                "version": 1
+              }
+            },
+            "stage_type": "relax",
+            "theory": "pbe"
+          },
+          {
+            "label": null,
+            "modifiers": [],
+            "options": {},
+            "stage_type": "static",
+            "theory": "pbe"
+          }
+        ]
+      }
+    },
+    {
+      "browser_hidden": true,
+      "description": "Calculate a PBE static total energy.",
+      "label": "Energy only",
+      "value": "energy_only",
+      "workflow_mode": "bmd_managed_desired_output",
+      "workflow_spec": {
+        "label": null,
+        "recipe": "energy_only",
+        "stages": [
+          {
+            "label": null,
+            "modifiers": [],
+            "options": {},
+            "stage_type": "static",
+            "theory": "pbe"
+          }
+        ]
+      }
+    },
+    {
+      "browser_hidden": false,
+      "description": "Relax the structure with the BMD Standard Geometry Relaxation (two PBE passes).",
+      "label": "Relaxed structure",
+      "value": "relaxed_structure",
+      "workflow_mode": "bmd_managed_desired_output",
+      "workflow_spec": {
+        "label": null,
+        "recipe": "relaxed_structure",
+        "stages": [
+          {
+            "label": null,
+            "modifiers": [],
+            "options": {
+              "geometry_relaxation": {
+                "pass": 1,
+                "protocol": "bmd_compute.geometry_relaxation",
+                "version": 1
+              }
+            },
+            "stage_type": "relax",
+            "theory": "pbe"
+          },
+          {
+            "label": null,
+            "modifiers": [],
+            "options": {
+              "geometry_relaxation": {
+                "pass": 2,
+                "protocol": "bmd_compute.geometry_relaxation",
+                "version": 1
+              }
+            },
+            "stage_type": "relax",
+            "theory": "pbe"
+          }
+        ]
+      }
+    },
+    {
+      "browser_hidden": false,
+      "description": "Use BMD Compute's default staged workflow for an HSE06 density of states.",
+      "label": "Electronic density of states",
+      "value": "electronic_dos",
+      "workflow_mode": "bmd_managed_desired_output",
+      "workflow_spec": {
+        "label": null,
+        "recipe": "electronic_dos",
+        "stages": [
+          {
+            "label": null,
+            "modifiers": [],
+            "options": {
+              "geometry_relaxation": {
+                "pass": 1,
+                "protocol": "bmd_compute.geometry_relaxation",
+                "version": 1
+              }
+            },
+            "stage_type": "relax",
+            "theory": "pbe"
+          },
+          {
+            "label": null,
+            "modifiers": [],
+            "options": {
+              "geometry_relaxation": {
+                "pass": 2,
+                "protocol": "bmd_compute.geometry_relaxation",
+                "version": 1
+              }
+            },
+            "stage_type": "relax",
+            "theory": "pbe"
+          },
+          {
+            "label": null,
+            "modifiers": [],
+            "options": {},
+            "stage_type": "static",
+            "theory": "hse06"
+          },
+          {
+            "label": null,
+            "modifiers": [],
+            "options": {},
+            "stage_type": "dos",
+            "theory": "hse06"
+          }
+        ]
+      }
+    },
+    {
+      "browser_hidden": false,
+      "description": "Use BMD Compute's default staged workflow for an HSE06 band structure.",
+      "label": "Electronic band structure",
+      "value": "electronic_band_structure",
+      "workflow_mode": "bmd_managed_desired_output",
+      "workflow_spec": {
+        "label": null,
+        "recipe": "electronic_band_structure",
+        "stages": [
+          {
+            "label": null,
+            "modifiers": [],
+            "options": {
+              "geometry_relaxation": {
+                "pass": 1,
+                "protocol": "bmd_compute.geometry_relaxation",
+                "version": 1
+              }
+            },
+            "stage_type": "relax",
+            "theory": "pbe"
+          },
+          {
+            "label": null,
+            "modifiers": [],
+            "options": {
+              "geometry_relaxation": {
+                "pass": 2,
+                "protocol": "bmd_compute.geometry_relaxation",
+                "version": 1
+              }
+            },
+            "stage_type": "relax",
+            "theory": "pbe"
+          },
+          {
+            "label": null,
+            "modifiers": [],
+            "options": {},
+            "stage_type": "static",
+            "theory": "hse06"
+          },
+          {
+            "label": null,
+            "modifiers": [],
+            "options": {},
+            "stage_type": "band_structure",
+            "theory": "hse06"
+          }
+        ]
+      }
+    },
+    {
+      "browser_hidden": false,
+      "description": "Relax the structure with the BMD Standard Geometry Relaxation, then run finite-displacement force calculations and Phonopy analysis (non-magnetic materials only).",
+      "label": "Phonons",
+      "value": "phonons",
+      "workflow_mode": "bmd_managed_desired_output",
+      "workflow_spec": {
+        "label": null,
+        "recipe": "phonons",
+        "stages": [
+          {
+            "label": null,
+            "modifiers": [],
+            "options": {
+              "geometry_relaxation": {
+                "pass": 1,
+                "protocol": "bmd_compute.geometry_relaxation",
+                "version": 1
+              }
+            },
+            "stage_type": "relax",
+            "theory": "pbe"
+          },
+          {
+            "label": null,
+            "modifiers": [],
+            "options": {
+              "geometry_relaxation": {
+                "pass": 2,
+                "protocol": "bmd_compute.geometry_relaxation",
+                "version": 1
+              }
+            },
+            "stage_type": "relax",
+            "theory": "pbe"
+          },
+          {
+            "label": null,
+            "modifiers": [],
+            "options": {},
+            "stage_type": "phonon_forces",
+            "theory": "pbe"
+          }
+        ]
+      }
+    },
+    {
+      "browser_hidden": false,
+      "description": "Configure stages and theories explicitly.",
+      "label": "Custom workflow",
+      "value": "custom",
+      "workflow_mode": "custom_workflow",
+      "workflow_spec": null
+    }
+  ],
+  "experimental_capabilities": [
+    {
+      "admission": {
+        "calculation_type": 300,
+        "composition_screens": [
+          "bmd_compute spin-polarisation screen (method_considerations.SPIN_TRIGGER_ELEMENT_CLASSES)",
+          "bmd_compute heavy-element SOC screen (method_considerations.SOC_TRIGGER_ELEMENT_CLASSES)",
+          "bmd_compute.dft_u policy (dft_u_policy.evaluate_dft_u)"
+        ],
+        "external_pressure_gpa": 0.0,
+        "limits": {
+          "max_cell_atoms": 40,
+          "max_elements": 4,
+          "max_generations": 200,
+          "status": "provisional"
+        },
+        "not_screened": [
+          "DFT-D3 dispersion (depends on a structure's bonded connectivity)"
+        ],
+        "policy_id": "bmd_compute.structure_search_admission",
+        "policy_version": 2,
+        "spin_polarized": false,
+        "theory": "pbe"
+      },
+      "defaults_policy": {
+        "policy_id": "bmd_compute.structure_search_defaults",
+        "policy_version": 2,
+        "status": "provisional"
+      },
+      "description_provenance": "restated in backend.calculations.capabilities and equality-tested against backend.structure_search and compute_api.router (technical debt)",
+      "execution_gate": {
+        "default": "disabled",
+        "enabled_value": "enabled",
+        "gates": "operations that write to POWER or submit",
+        "not_gated": "planning, local preparation, observation and cancellation of an attempt already submitted",
+        "reported_state": null,
+        "service_setting": "BMD_STRUCTURE_SEARCH_EXECUTION",
+        "statement": "This record does not report whether any running service has structure-search execution enabled."
+      },
+      "id": "structure_search",
+      "interfaces": "machine API structure-search routes; the browser page is a preview",
+      "label": "Crystal structure search (USPEX)",
+      "machine_api_operations": [
+        {
+          "operation": "plan",
+          "route": "POST /api/v1/structure-search-plans"
+        },
+        {
+          "operation": "prepare",
+          "route": "PUT /api/v1/structure-search-attempts/{attempt_id}"
+        },
+        {
+          "operation": "stage",
+          "route": "PUT /api/v1/structure-search-attempts/{attempt_id}/staging"
+        },
+        {
+          "operation": "promote",
+          "route": "PUT /api/v1/structure-search-attempts/{attempt_id}/promotion"
+        },
+        {
+          "operation": "submit",
+          "route": "PUT /api/v1/structure-search-attempts/{attempt_id}/submission"
+        },
+        {
+          "operation": "record_remote_submission",
+          "route": "PUT /api/v1/structure-search-attempts/{attempt_id}/submission/remote-record"
+        },
+        {
+          "operation": "observe",
+          "route": "POST /api/v1/structure-search-attempts/{attempt_id}/observations"
+        },
+        {
+          "operation": "cancel",
+          "route": "PUT /api/v1/structure-search-attempts/{attempt_id}/cancellation"
+        },
+        {
+          "operation": "read",
+          "route": "GET /api/v1/structure-search-attempts/{attempt_id}"
+        }
+      ],
+      "methodology_status": "provisional",
+      "part_of_stage_methodology": false,
+      "status": "experimental",
+      "validation_statement": "Structure search is implemented but not validated; its defaults and limits are provisional.",
+      "validation_status": "not_validated"
+    }
+  ],
   "modifier_policies": [
     {
       "default_method": "dftd3-bj",
@@ -816,10 +1337,1069 @@
       }
     }
   ],
+  "new_calculation_admission": {
+    "applies_to": "every new calculation built, prepared or submitted (browser and machine API), after automatic treatments are resolved",
+    "closed_combinations": [
+      {
+        "available_for_new_calculations": false,
+        "diagnostic_code": "hse06_soc_not_supported_for_new_calculations",
+        "message": "HSE06 + SOC is not currently supported for automatic execution. This combination can be exceptionally computationally expensive and may require system-specific convergence and resource settings. HSE06 and PBE+SOC remain available separately.",
+        "modifier": "soc",
+        "modifier_label": "Spin-Orbit Coupling (SOC)",
+        "status": "legacy_record_only",
+        "theory": "hse06",
+        "theory_label": "HSE06"
+      }
+    ],
+    "modifier_availability": [
+      {
+        "available_for_new_calculations": [
+          [],
+          [
+            "dft_u"
+          ],
+          [
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "spin_polarized"
+          ]
+        ],
+        "implemented_modifier_combinations": [
+          [],
+          [
+            "dft_u"
+          ],
+          [
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "spin_polarized"
+          ]
+        ],
+        "legacy_record_only": [],
+        "source": "backend.calculations.admission.stage_is_admissible_for_new_calculation",
+        "stage_type": "band_structure",
+        "theory": "pbe"
+      },
+      {
+        "available_for_new_calculations": [
+          [],
+          [
+            "spin_polarized"
+          ]
+        ],
+        "implemented_modifier_combinations": [
+          [],
+          [
+            "soc"
+          ],
+          [
+            "spin_polarized"
+          ],
+          [
+            "soc",
+            "spin_polarized"
+          ]
+        ],
+        "legacy_record_only": [
+          [
+            "soc"
+          ],
+          [
+            "soc",
+            "spin_polarized"
+          ]
+        ],
+        "source": "backend.calculations.admission.stage_is_admissible_for_new_calculation",
+        "stage_type": "band_structure",
+        "theory": "hse06"
+      },
+      {
+        "available_for_new_calculations": [
+          [],
+          [
+            "dft_u"
+          ],
+          [
+            "gamma_only"
+          ],
+          [
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "gamma_only"
+          ],
+          [
+            "dft_u",
+            "spin_polarized"
+          ],
+          [
+            "gamma_only",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "gamma_only",
+            "spin_polarized"
+          ]
+        ],
+        "implemented_modifier_combinations": [
+          [],
+          [
+            "dft_u"
+          ],
+          [
+            "gamma_only"
+          ],
+          [
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "gamma_only"
+          ],
+          [
+            "dft_u",
+            "spin_polarized"
+          ],
+          [
+            "gamma_only",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "gamma_only",
+            "spin_polarized"
+          ]
+        ],
+        "legacy_record_only": [],
+        "source": "backend.calculations.admission.stage_is_admissible_for_new_calculation",
+        "stage_type": "dos",
+        "theory": "pbe"
+      },
+      {
+        "available_for_new_calculations": [
+          [],
+          [
+            "gamma_only"
+          ],
+          [
+            "spin_polarized"
+          ],
+          [
+            "gamma_only",
+            "spin_polarized"
+          ]
+        ],
+        "implemented_modifier_combinations": [
+          [],
+          [
+            "gamma_only"
+          ],
+          [
+            "soc"
+          ],
+          [
+            "spin_polarized"
+          ],
+          [
+            "gamma_only",
+            "soc"
+          ],
+          [
+            "gamma_only",
+            "spin_polarized"
+          ],
+          [
+            "soc",
+            "spin_polarized"
+          ],
+          [
+            "gamma_only",
+            "soc",
+            "spin_polarized"
+          ]
+        ],
+        "legacy_record_only": [
+          [
+            "soc"
+          ],
+          [
+            "gamma_only",
+            "soc"
+          ],
+          [
+            "soc",
+            "spin_polarized"
+          ],
+          [
+            "gamma_only",
+            "soc",
+            "spin_polarized"
+          ]
+        ],
+        "source": "backend.calculations.admission.stage_is_admissible_for_new_calculation",
+        "stage_type": "dos",
+        "theory": "hse06"
+      },
+      {
+        "available_for_new_calculations": [
+          [],
+          [
+            "dispersion"
+          ]
+        ],
+        "implemented_modifier_combinations": [
+          [],
+          [
+            "dispersion"
+          ]
+        ],
+        "legacy_record_only": [],
+        "source": "backend.calculations.admission.stage_is_admissible_for_new_calculation",
+        "stage_type": "phonon_forces",
+        "theory": "pbe"
+      },
+      {
+        "available_for_new_calculations": [
+          [],
+          [
+            "dft_u"
+          ],
+          [
+            "dispersion"
+          ],
+          [
+            "gamma_only"
+          ],
+          [
+            "ions_only"
+          ],
+          [
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "dispersion"
+          ],
+          [
+            "dft_u",
+            "gamma_only"
+          ],
+          [
+            "dft_u",
+            "ions_only"
+          ],
+          [
+            "dft_u",
+            "spin_polarized"
+          ],
+          [
+            "dispersion",
+            "gamma_only"
+          ],
+          [
+            "dispersion",
+            "ions_only"
+          ],
+          [
+            "dispersion",
+            "spin_polarized"
+          ],
+          [
+            "gamma_only",
+            "ions_only"
+          ],
+          [
+            "gamma_only",
+            "spin_polarized"
+          ],
+          [
+            "ions_only",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "dispersion",
+            "gamma_only"
+          ],
+          [
+            "dft_u",
+            "dispersion",
+            "ions_only"
+          ],
+          [
+            "dft_u",
+            "dispersion",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "gamma_only",
+            "ions_only"
+          ],
+          [
+            "dft_u",
+            "gamma_only",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "ions_only",
+            "spin_polarized"
+          ],
+          [
+            "dispersion",
+            "gamma_only",
+            "ions_only"
+          ],
+          [
+            "dispersion",
+            "gamma_only",
+            "spin_polarized"
+          ],
+          [
+            "dispersion",
+            "ions_only",
+            "spin_polarized"
+          ],
+          [
+            "gamma_only",
+            "ions_only",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "dispersion",
+            "gamma_only",
+            "ions_only"
+          ],
+          [
+            "dft_u",
+            "dispersion",
+            "gamma_only",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "dispersion",
+            "ions_only",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "gamma_only",
+            "ions_only",
+            "spin_polarized"
+          ],
+          [
+            "dispersion",
+            "gamma_only",
+            "ions_only",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "dispersion",
+            "gamma_only",
+            "ions_only",
+            "spin_polarized"
+          ]
+        ],
+        "implemented_modifier_combinations": [
+          [],
+          [
+            "dft_u"
+          ],
+          [
+            "dispersion"
+          ],
+          [
+            "gamma_only"
+          ],
+          [
+            "ions_only"
+          ],
+          [
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "dispersion"
+          ],
+          [
+            "dft_u",
+            "gamma_only"
+          ],
+          [
+            "dft_u",
+            "ions_only"
+          ],
+          [
+            "dft_u",
+            "spin_polarized"
+          ],
+          [
+            "dispersion",
+            "gamma_only"
+          ],
+          [
+            "dispersion",
+            "ions_only"
+          ],
+          [
+            "dispersion",
+            "spin_polarized"
+          ],
+          [
+            "gamma_only",
+            "ions_only"
+          ],
+          [
+            "gamma_only",
+            "spin_polarized"
+          ],
+          [
+            "ions_only",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "dispersion",
+            "gamma_only"
+          ],
+          [
+            "dft_u",
+            "dispersion",
+            "ions_only"
+          ],
+          [
+            "dft_u",
+            "dispersion",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "gamma_only",
+            "ions_only"
+          ],
+          [
+            "dft_u",
+            "gamma_only",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "ions_only",
+            "spin_polarized"
+          ],
+          [
+            "dispersion",
+            "gamma_only",
+            "ions_only"
+          ],
+          [
+            "dispersion",
+            "gamma_only",
+            "spin_polarized"
+          ],
+          [
+            "dispersion",
+            "ions_only",
+            "spin_polarized"
+          ],
+          [
+            "gamma_only",
+            "ions_only",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "dispersion",
+            "gamma_only",
+            "ions_only"
+          ],
+          [
+            "dft_u",
+            "dispersion",
+            "gamma_only",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "dispersion",
+            "ions_only",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "gamma_only",
+            "ions_only",
+            "spin_polarized"
+          ],
+          [
+            "dispersion",
+            "gamma_only",
+            "ions_only",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "dispersion",
+            "gamma_only",
+            "ions_only",
+            "spin_polarized"
+          ]
+        ],
+        "legacy_record_only": [],
+        "source": "backend.calculations.admission.stage_is_admissible_for_new_calculation",
+        "stage_type": "relax",
+        "theory": "pbe"
+      },
+      {
+        "available_for_new_calculations": [
+          [],
+          [
+            "gamma_only"
+          ],
+          [
+            "spin_polarized"
+          ],
+          [
+            "gamma_only",
+            "spin_polarized"
+          ]
+        ],
+        "implemented_modifier_combinations": [
+          [],
+          [
+            "gamma_only"
+          ],
+          [
+            "spin_polarized"
+          ],
+          [
+            "gamma_only",
+            "spin_polarized"
+          ]
+        ],
+        "legacy_record_only": [],
+        "source": "backend.calculations.admission.stage_is_admissible_for_new_calculation",
+        "stage_type": "relax",
+        "theory": "hse06"
+      },
+      {
+        "available_for_new_calculations": [
+          [],
+          [
+            "dft_u"
+          ],
+          [
+            "dispersion"
+          ],
+          [
+            "gamma_only"
+          ],
+          [
+            "soc"
+          ],
+          [
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "dispersion"
+          ],
+          [
+            "dft_u",
+            "gamma_only"
+          ],
+          [
+            "dft_u",
+            "soc"
+          ],
+          [
+            "dft_u",
+            "spin_polarized"
+          ],
+          [
+            "dispersion",
+            "gamma_only"
+          ],
+          [
+            "dispersion",
+            "soc"
+          ],
+          [
+            "dispersion",
+            "spin_polarized"
+          ],
+          [
+            "gamma_only",
+            "soc"
+          ],
+          [
+            "gamma_only",
+            "spin_polarized"
+          ],
+          [
+            "soc",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "dispersion",
+            "gamma_only"
+          ],
+          [
+            "dft_u",
+            "dispersion",
+            "soc"
+          ],
+          [
+            "dft_u",
+            "dispersion",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "gamma_only",
+            "soc"
+          ],
+          [
+            "dft_u",
+            "gamma_only",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "soc",
+            "spin_polarized"
+          ],
+          [
+            "dispersion",
+            "gamma_only",
+            "soc"
+          ],
+          [
+            "dispersion",
+            "gamma_only",
+            "spin_polarized"
+          ],
+          [
+            "dispersion",
+            "soc",
+            "spin_polarized"
+          ],
+          [
+            "gamma_only",
+            "soc",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "dispersion",
+            "gamma_only",
+            "soc"
+          ],
+          [
+            "dft_u",
+            "dispersion",
+            "gamma_only",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "dispersion",
+            "soc",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "gamma_only",
+            "soc",
+            "spin_polarized"
+          ],
+          [
+            "dispersion",
+            "gamma_only",
+            "soc",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "dispersion",
+            "gamma_only",
+            "soc",
+            "spin_polarized"
+          ]
+        ],
+        "implemented_modifier_combinations": [
+          [],
+          [
+            "dft_u"
+          ],
+          [
+            "dispersion"
+          ],
+          [
+            "gamma_only"
+          ],
+          [
+            "soc"
+          ],
+          [
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "dispersion"
+          ],
+          [
+            "dft_u",
+            "gamma_only"
+          ],
+          [
+            "dft_u",
+            "soc"
+          ],
+          [
+            "dft_u",
+            "spin_polarized"
+          ],
+          [
+            "dispersion",
+            "gamma_only"
+          ],
+          [
+            "dispersion",
+            "soc"
+          ],
+          [
+            "dispersion",
+            "spin_polarized"
+          ],
+          [
+            "gamma_only",
+            "soc"
+          ],
+          [
+            "gamma_only",
+            "spin_polarized"
+          ],
+          [
+            "soc",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "dispersion",
+            "gamma_only"
+          ],
+          [
+            "dft_u",
+            "dispersion",
+            "soc"
+          ],
+          [
+            "dft_u",
+            "dispersion",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "gamma_only",
+            "soc"
+          ],
+          [
+            "dft_u",
+            "gamma_only",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "soc",
+            "spin_polarized"
+          ],
+          [
+            "dispersion",
+            "gamma_only",
+            "soc"
+          ],
+          [
+            "dispersion",
+            "gamma_only",
+            "spin_polarized"
+          ],
+          [
+            "dispersion",
+            "soc",
+            "spin_polarized"
+          ],
+          [
+            "gamma_only",
+            "soc",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "dispersion",
+            "gamma_only",
+            "soc"
+          ],
+          [
+            "dft_u",
+            "dispersion",
+            "gamma_only",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "dispersion",
+            "soc",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "gamma_only",
+            "soc",
+            "spin_polarized"
+          ],
+          [
+            "dispersion",
+            "gamma_only",
+            "soc",
+            "spin_polarized"
+          ],
+          [
+            "dft_u",
+            "dispersion",
+            "gamma_only",
+            "soc",
+            "spin_polarized"
+          ]
+        ],
+        "legacy_record_only": [],
+        "source": "backend.calculations.admission.stage_is_admissible_for_new_calculation",
+        "stage_type": "static",
+        "theory": "pbe"
+      },
+      {
+        "available_for_new_calculations": [
+          [],
+          [
+            "gamma_only"
+          ],
+          [
+            "spin_polarized"
+          ],
+          [
+            "gamma_only",
+            "spin_polarized"
+          ]
+        ],
+        "implemented_modifier_combinations": [
+          [],
+          [
+            "gamma_only"
+          ],
+          [
+            "soc"
+          ],
+          [
+            "spin_polarized"
+          ],
+          [
+            "gamma_only",
+            "soc"
+          ],
+          [
+            "gamma_only",
+            "spin_polarized"
+          ],
+          [
+            "soc",
+            "spin_polarized"
+          ],
+          [
+            "gamma_only",
+            "soc",
+            "spin_polarized"
+          ]
+        ],
+        "legacy_record_only": [
+          [
+            "soc"
+          ],
+          [
+            "gamma_only",
+            "soc"
+          ],
+          [
+            "soc",
+            "spin_polarized"
+          ],
+          [
+            "gamma_only",
+            "soc",
+            "spin_polarized"
+          ]
+        ],
+        "source": "backend.calculations.admission.stage_is_admissible_for_new_calculation",
+        "stage_type": "static",
+        "theory": "hse06"
+      }
+    ],
+    "not_applied_to": "reading historical records, which may contain combinations now closed",
+    "phonon_workflow_restrictions": {
+      "applies_to": "every stage of a workflow that contains a phonon force stage",
+      "diagnostic_code": "phonons_require_nonmagnetic_pbe",
+      "excluded_modifiers": [
+        "dft_u",
+        "soc",
+        "spin_polarized"
+      ],
+      "required_theory": "pbe",
+      "statement": "Phonon calculations are currently available for non-magnetic materials with plain PBE (optionally with van der Waals correction): spin polarisation, SOC, DFT+U and HSE06 are not supported for phonons."
+    },
+    "policy_id": "bmd_compute.new_calculation_admission",
+    "policy_version": 1,
+    "relationship_to_stage_modifier_support": "stage_modifier_support lists implemented internal stage combinations. Only modifier_availability[].available_for_new_calculations lists what a new calculation may use; combinations in legacy_record_only, such as HSE06 + SOC, are refused with the diagnostic code given in closed_combinations.",
+    "vocabulary": {
+      "available_for_new_calculations": "implemented and accepted by the admission policy for new calculations",
+      "implemented_internal_stage": "accepted by stage validation, so records containing it can be read; says nothing about availability for new calculations",
+      "legacy_record_only": "implemented so that historical records remain readable, but refused for every new calculation; it must not be presented as available"
+    }
+  },
+  "protocols": {
+    "geometry_convergence": {
+      "acceptance": {
+        "max_abs_pressure_kbar": 1.0,
+        "max_abs_stress_component_kbar": 2.0,
+        "max_force_ev_a": 0.001,
+        "max_magnetisation_change_mub": 0.1
+      },
+      "applies_to": "the final pass of the geometry relaxation protocol and the phonon force stage it feeds",
+      "downstream": {
+        "phonon_force_encut": "probe cutoff",
+        "static_encut_floor": "refinement cutoff (on top of the stage's own floor)"
+      },
+      "id": "bmd_compute.geometry_convergence",
+      "kpoints": "frozen: every probe and the refinement use the actual KPOINTS file of the relaxation they follow",
+      "magnetic_evidence": "spin-polarised: LORBIT = 11 on the final pass and the adaptive stages; site-resolved moments required",
+      "magnetic_state_change": "unresolved (never accepted, never refined)",
+      "max_adaptive_relaxations_per_workflow": 1,
+      "max_refinements": 1,
+      "probe_encut": "max(700 eV, initial ENCUT + 300 eV)",
+      "probe_settings": "final-pass settings with ENCUT = probe cutoff, NSW = 0, IBRION = -1",
+      "refinement_encut": "initial ENCUT + 150 eV",
+      "refinement_settings": "final-pass settings with ENCUT = refinement cutoff, from the rejected geometry",
+      "unresolved": "the workflow stops; downstream stages never start",
+      "vasp_convergence": "relaxation electronic and ionic, probe electronic",
+      "version": 1
+    },
+    "geometry_relaxation": {
+      "common_settings": {
+        "ADDGRID": null,
+        "IBRION": 2,
+        "ISIF": 3,
+        "ISMEAR": 0,
+        "LASPH": true,
+        "LREAL": false,
+        "PREC": "Accurate",
+        "SIGMA": 0.2
+      },
+      "custodian_excluded_handlers": [
+        "custodian.vasp.handlers.LargeSigmaHandler"
+      ],
+      "custom_workflows": "A Custom workflow uses the protocol only when it marks two consecutive, identical Geometry Optimisation stages as pass 1 and pass 2. An unmarked Custom relaxation keeps single-stage convergence: pass-1 values, or pass-2 values when it feeds a phonon force stage.",
+      "desired_outputs": [
+        "relaxed_energy",
+        "relaxed_structure",
+        "electronic_dos",
+        "electronic_band_structure",
+        "phonons"
+      ],
+      "id": "bmd_compute.geometry_relaxation",
+      "passes": {
+        "1": {
+          "EDIFF": 1e-06,
+          "EDIFFG": -0.01
+        },
+        "2": {
+          "EDIFF": 1e-07,
+          "EDIFFG": -0.001
+        }
+      },
+      "plane_wave_cutoff_rule": {
+        "id": "bmd_compute.plane_wave_cutoff",
+        "increment_ev": 50,
+        "rule": "ENCUT = ceil(safety_factor * max(ENMAX) / increment) * increment",
+        "safety_factor": 1.3,
+        "version": 1
+      },
+      "stress": "diagnostic only (not a failure criterion)",
+      "version": 1
+    },
+    "plane_wave_cutoff": {
+      "applies_to": "every new calculation's Geometry Optimisation and phonon force stages, BMD-managed or Custom",
+      "applies_to_stage_types": [
+        "phonon_forces",
+        "relax"
+      ],
+      "id": "bmd_compute.plane_wave_cutoff",
+      "increment_ev": 50,
+      "resolved": "per structure at planning, from the POTCARs the executable input generators select, and frozen into the workflow",
+      "rule": "ENCUT = ceil(safety_factor * max(ENMAX) / increment) * increment",
+      "safety_factor": 1.3,
+      "version": 1
+    },
+    "stage_definition_defaults": {
+      "new_calculation_values": "protocols.geometry_relaxation and protocols.plane_wave_cutoff",
+      "replaced_stage_default_values": {
+        "ADDGRID": true,
+        "EDIFF": 1e-06,
+        "EDIFFG": -0.01,
+        "ENCUT": 580,
+        "ISMEAR": 0,
+        "SIGMA": 0.2
+      },
+      "settings_replaced_for_new_calculations": [
+        "ADDGRID",
+        "EDIFF",
+        "EDIFFG",
+        "ENCUT",
+        "IBRION",
+        "ISIF",
+        "ISMEAR",
+        "LASPH",
+        "LREAL",
+        "PREC",
+        "SIGMA"
+      ],
+      "source": "backend.calculations.geometry_relaxation.relaxation_incar_settings",
+      "stage_type": "relax",
+      "statement": "For new calculations, every Geometry Optimisation stage runs with the resolved plane-wave cutoff, the protocol's common settings and pass convergence. These replace the relax stage's executable_defaults for the settings listed here; the replaced stage-default values are shown in replaced_stage_default_values and are used only to rebuild workflows recorded before the protocol existed. A protocol setting whose value is null is left unset."
+    }
+  },
+  "release_identity": {
+    "commit": "f428ed065a42cd2037de94f46f590de4495debcb",
+    "deployment_statement": "This record is produced from a source checkout. It is not evidence of which release, if any, a running BMD Compute service executes.",
+    "deployment_verified": false,
+    "describes": "the source code of this checkout",
+    "dirty": false,
+    "released_code": false,
+    "tag": null,
+    "tag_source": "git describe --tags --exact-match HEAD on this checkout (tag signature not verified)"
+  },
   "schema_version": 1,
   "scope": "BMD Compute executable calculation methodology: the stages, theories, settings and treatments this BMD Compute checkout implements and can execute",
   "source": {
-    "commit": "a746155b487f903a167eca6b3c92e860aaf8c7f5",
+    "commit": "f428ed065a42cd2037de94f46f590de4495debcb",
     "dirty": false,
     "provenance_available": true,
     "repository": "bmd_compute",
@@ -827,6 +2407,9 @@
   },
   "stage_modifier_support": [
     {
+      "availability_for_new_calculations": "new_calculation_admission.modifier_availability",
+      "describes": "implemented_internal_stage",
+      "legacy_record_only_modifier_combinations": [],
       "source": "backend.calculations.registry.supported_stage_modifier_combinations",
       "stage_type": "band_structure",
       "supported_modifier_combinations": [
@@ -845,6 +2428,17 @@
       "theory": "pbe"
     },
     {
+      "availability_for_new_calculations": "new_calculation_admission.modifier_availability",
+      "describes": "implemented_internal_stage",
+      "legacy_record_only_modifier_combinations": [
+        [
+          "soc"
+        ],
+        [
+          "soc",
+          "spin_polarized"
+        ]
+      ],
       "source": "backend.calculations.registry.supported_stage_modifier_combinations",
       "stage_type": "band_structure",
       "supported_modifier_combinations": [
@@ -863,6 +2457,9 @@
       "theory": "hse06"
     },
     {
+      "availability_for_new_calculations": "new_calculation_admission.modifier_availability",
+      "describes": "implemented_internal_stage",
+      "legacy_record_only_modifier_combinations": [],
       "source": "backend.calculations.registry.supported_stage_modifier_combinations",
       "stage_type": "dos",
       "supported_modifier_combinations": [
@@ -897,6 +2494,26 @@
       "theory": "pbe"
     },
     {
+      "availability_for_new_calculations": "new_calculation_admission.modifier_availability",
+      "describes": "implemented_internal_stage",
+      "legacy_record_only_modifier_combinations": [
+        [
+          "soc"
+        ],
+        [
+          "gamma_only",
+          "soc"
+        ],
+        [
+          "soc",
+          "spin_polarized"
+        ],
+        [
+          "gamma_only",
+          "soc",
+          "spin_polarized"
+        ]
+      ],
       "source": "backend.calculations.registry.supported_stage_modifier_combinations",
       "stage_type": "dos",
       "supported_modifier_combinations": [
@@ -931,6 +2548,23 @@
       "theory": "hse06"
     },
     {
+      "availability_for_new_calculations": "new_calculation_admission.modifier_availability",
+      "describes": "implemented_internal_stage",
+      "legacy_record_only_modifier_combinations": [],
+      "source": "backend.calculations.registry.supported_stage_modifier_combinations",
+      "stage_type": "phonon_forces",
+      "supported_modifier_combinations": [
+        [],
+        [
+          "dispersion"
+        ]
+      ],
+      "theory": "pbe"
+    },
+    {
+      "availability_for_new_calculations": "new_calculation_admission.modifier_availability",
+      "describes": "implemented_internal_stage",
+      "legacy_record_only_modifier_combinations": [],
       "source": "backend.calculations.registry.supported_stage_modifier_combinations",
       "stage_type": "relax",
       "supported_modifier_combinations": [
@@ -1081,6 +2715,9 @@
       "theory": "pbe"
     },
     {
+      "availability_for_new_calculations": "new_calculation_admission.modifier_availability",
+      "describes": "implemented_internal_stage",
+      "legacy_record_only_modifier_combinations": [],
       "source": "backend.calculations.registry.supported_stage_modifier_combinations",
       "stage_type": "relax",
       "supported_modifier_combinations": [
@@ -1099,6 +2736,9 @@
       "theory": "hse06"
     },
     {
+      "availability_for_new_calculations": "new_calculation_admission.modifier_availability",
+      "describes": "implemented_internal_stage",
+      "legacy_record_only_modifier_combinations": [],
       "source": "backend.calculations.registry.supported_stage_modifier_combinations",
       "stage_type": "static",
       "supported_modifier_combinations": [
@@ -1249,6 +2889,26 @@
       "theory": "pbe"
     },
     {
+      "availability_for_new_calculations": "new_calculation_admission.modifier_availability",
+      "describes": "implemented_internal_stage",
+      "legacy_record_only_modifier_combinations": [
+        [
+          "soc"
+        ],
+        [
+          "gamma_only",
+          "soc"
+        ],
+        [
+          "soc",
+          "spin_polarized"
+        ],
+        [
+          "gamma_only",
+          "soc",
+          "spin_polarized"
+        ]
+      ],
       "source": "backend.calculations.registry.supported_stage_modifier_combinations",
       "stage_type": "static",
       "supported_modifier_combinations": [
@@ -1282,5 +2942,14 @@
       ],
       "theory": "hse06"
     }
-  ]
+  ],
+  "validation": {
+    "claims": [],
+    "permitted_statuses": [
+      "not_validated",
+      "not_asserted"
+    ],
+    "statement": "This record describes implemented, executable methodology. Nothing in it is a claim that a capability is validated or adopted by the lab; that is a human judgement recorded separately. Implemented does not mean validated.",
+    "status": "not_asserted"
+  }
 }

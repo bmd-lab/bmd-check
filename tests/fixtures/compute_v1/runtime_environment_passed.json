@@ -27,6 +27,11 @@
     "policy_id": "bmd_compute.runtime_parity",
     "policy_version": 1
   },
+  "plane_wave_cutoff_potcars": {
+    "potcars": [],
+    "problems": [],
+    "status": "not_applicable"
+  },
   "prepared_packages": {
     "atomate2": "0.1.5",
     "custodian": "2025.12.14",
@@ -57,12 +62,15 @@
   "slurm_job_id": "10000201",
   "status": "passed",
   "supporting_packages": {
+    "bmd-agent": "0.2.0",
     "maggma": "0.74.0",
     "monty": "2026.7.16",
     "numpy": "2.5.1",
+    "phonopy": "4.8.1",
     "pydantic": "2.13.4",
     "pydantic-settings": "2.14.2",
     "ruamel.yaml": "0.19.1",
-    "scipy": "1.18.0"
+    "scipy": "1.18.0",
+    "seekpath": "2.1.0"
   }
 }
