@@ -21,6 +21,7 @@ from bmd_agent.presentation import build_job_concise_summary, render_concise_sum
 from bmd_agent.resources.compute import (
     ComputeCapabilityError,
     parse_capability_payload,
+    new_calculation_modifier_availability,
     supported_capability_pairs,
     supported_modifier_combinations,
 )
@@ -55,9 +56,13 @@ import test_run_inspection as ri
 
 
 FIXTURES = Path(__file__).parent / "fixtures" / "compute_v1"
+HISTORICAL_V1_FIXTURES = FIXTURES / "historical_a746155"
 RUN_RECORD_FIXTURES = Path(__file__).parent / "fixtures" / "compute_run_records" / "v1"
 CHECK_INPUT_FIXTURE = Path(__file__).parent / "fixtures" / "check_input" / "compute_generated_cases.json"
-COMPUTE_V1_COMMIT = "a746155b487f903a167eca6b3c92e860aaf8c7f5"
+# Current fixtures: BMD Compute main f428ed0. Historical: BMD Compute v1.0.0 a746155.
+COMPUTE_COMMIT = "f428ed065a42cd2037de94f46f590de4495debcb"
+HISTORICAL_V1_COMMIT = "a746155b487f903a167eca6b3c92e860aaf8c7f5"
+HSE06_SOC_CODE = "hse06_soc_not_supported_for_new_calculations"
 
 
 def load(name: str):
@@ -66,6 +71,10 @@ def load(name: str):
 
 def capabilities_payload() -> dict:
     return load("capabilities.json")
+
+
+def historical_v1_capabilities_payload() -> dict:
+    return json.loads((HISTORICAL_V1_FIXTURES / "capabilities.json").read_text(encoding="utf-8"))
 
 
 def desired_output_submission() -> dict:
@@ -91,36 +100,59 @@ def assert_kind(payload, kind):
     return exc_info.value
 
 
-def test_fixtures_match_their_checksum_manifest():
+@pytest.mark.parametrize("directory", [FIXTURES, HISTORICAL_V1_FIXTURES], ids=["current", "historical_a746155"])
+def test_fixtures_match_their_checksum_manifest(directory):
     listed = {}
-    for line in (FIXTURES / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
+    for line in (directory / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
         digest, name = line.split("  ", 1)
         listed[name] = digest
     present = {
-        path.relative_to(FIXTURES).as_posix()
-        for path in FIXTURES.rglob("*.json")
+        path.relative_to(directory).as_posix()
+        for path in directory.rglob("*.json")
+        if not path.relative_to(directory).as_posix().startswith("historical_")
     }
     assert set(listed) == present
     for name, digest in listed.items():
-        assert hashlib.sha256((FIXTURES / name).read_bytes()).hexdigest() == digest
+        assert hashlib.sha256((directory / name).read_bytes()).hexdigest() == digest
 
 
 # --- capability contract ------------------------------------------------------------------
 
 
-def test_current_compute_capability_payload_parses_with_all_eight_capabilities():
+def test_current_compute_capability_payload_parses_with_all_nine_capabilities():
     capabilities = parse_capability_payload(json.dumps(capabilities_payload()))
 
-    assert capabilities.source["commit"] == COMPUTE_V1_COMMIT
+    assert capabilities.source["commit"] == COMPUTE_COMMIT
     assert capabilities.source["dirty"] is False
     pairs = set(supported_capability_pairs(capabilities))
-    assert len(pairs) == 8
-    assert ("dos", "hse06") in pairs
+    assert pairs == {
+        (stage, theory)
+        for stage in ("relax", "static", "dos", "band_structure")
+        for theory in ("pbe", "hse06")
+    } | {("phonon_forces", "pbe")}
+    assert capabilities.new_calculation_admission is not None
+    assert [item["id"] for item in capabilities.experimental_capabilities] == ["structure_search"]
+    assert capabilities.validation["claims"] == []
+    assert capabilities.release_identity["commit"] == COMPUTE_COMMIT
+
+
+def test_historical_v1_capability_payload_parses_with_all_eight_capabilities():
+    capabilities = parse_capability_payload(json.dumps(historical_v1_capabilities_payload()))
+
+    assert capabilities.source["commit"] == HISTORICAL_V1_COMMIT
+    pairs = set(supported_capability_pairs(capabilities))
     assert pairs == {
         (stage, theory)
         for stage in ("relax", "static", "dos", "band_structure")
         for theory in ("pbe", "hse06")
     }
+    assert capabilities.stage_modifier_support is not None
+    assert capabilities.new_calculation_admission is None
+    assert capabilities.experimental_capabilities is None
+    assert capabilities.validation is None
+    assert capabilities.release_identity is None
+    # Not declared means unknown, never "nothing available".
+    assert new_calculation_modifier_availability(capabilities, "static", "hse06") is None
 
 
 def test_stage_modifier_support_is_preserved_verbatim():
@@ -199,8 +231,10 @@ def test_malformed_stage_modifier_support_is_rejected(mutate):
         parse_capability_payload(json.dumps(payload))
 
 
-def test_compute_command_displays_declared_modifier_sets(capsys):
-    cli.print_compute_capabilities(parse_capability_payload(json.dumps(capabilities_payload())))
+def test_compute_command_displays_historical_declared_modifier_sets_as_before(capsys):
+    cli.print_compute_capabilities(
+        parse_capability_payload(json.dumps(historical_v1_capabilities_payload()))
+    )
     output = capsys.readouterr().out
 
     flat = " ".join(output.split())
@@ -211,6 +245,180 @@ def test_compute_command_displays_declared_modifier_sets(capsys):
         "dft_u+gamma_only+spin_polarized"
     ) in flat
     assert "not declared by this BMD Compute producer" not in output
+    # Historical producers declare none of the newer sections; nothing is invented.
+    assert "available for new calculations" not in output
+    assert "legacy-record-only" not in output
+    assert "New-calculation admission" not in output
+    assert "Experimental capabilities" not in output
+    assert "Validation" not in output
+
+
+# --- new-calculation admission, experimental capabilities, validation -----------------------
+
+
+def test_hse06_soc_is_implemented_but_not_available_for_new_calculations():
+    capabilities = parse_capability_payload(json.dumps(capabilities_payload()))
+
+    for stage in ("static", "dos", "band_structure"):
+        # Implemented internally (historical records stay readable) ...
+        assert frozenset({"soc"}) in supported_modifier_combinations(capabilities, stage, "hse06")
+        # ... but Compute's admission policy refuses it for new calculations.
+        availability = new_calculation_modifier_availability(capabilities, stage, "hse06")
+        assert all("soc" not in item for item in availability.available_for_new_calculations)
+        legacy = {item.modifiers: item.diagnostic_codes for item in availability.legacy_record_only}
+        assert legacy[frozenset({"soc"})] == (HSE06_SOC_CODE,)
+        assert all(codes == (HSE06_SOC_CODE,) for codes in legacy.values())
+    # PBE + SOC remains available for new static calculations.
+    pbe_static = new_calculation_modifier_availability(capabilities, "static", "pbe")
+    assert frozenset({"soc"}) in pbe_static.available_for_new_calculations
+    assert pbe_static.legacy_record_only == ()
+
+
+def test_new_calculation_availability_is_verbatim_from_compute():
+    payload = capabilities_payload()
+    capabilities = parse_capability_payload(json.dumps(payload))
+
+    for record in payload["new_calculation_admission"]["modifier_availability"]:
+        availability = new_calculation_modifier_availability(
+            capabilities, record["stage_type"], record["theory"]
+        )
+        assert availability.available_for_new_calculations == tuple(
+            frozenset(item) for item in record["available_for_new_calculations"]
+        )
+        assert tuple(item.modifiers for item in availability.legacy_record_only) == tuple(
+            frozenset(item) for item in record["legacy_record_only"]
+        )
+
+
+def capability_section(output: str, heading: str) -> str:
+    """The flattened detail lines printed under one capability heading."""
+
+    lines = output.splitlines()
+    start = lines.index(f"  {heading}") + 1
+    detail = []
+    for line in lines[start:]:
+        if not line.startswith("         "):
+            break
+        detail.append(line)
+    return " ".join(" ".join(detail).split())
+
+
+def test_compute_command_labels_hse06_soc_as_legacy_record_only(capsys):
+    cli.print_compute_capabilities(parse_capability_payload(json.dumps(capabilities_payload())))
+    output = capsys.readouterr().out
+    flat = " ".join(output.split())
+
+    # Implemented sets are never presented as accepted for new calculations.
+    assert "accepted modifier sets" not in output
+    assert (
+        "HSE06 Static Energy available for new calculations: no modifiers, gamma_only, "
+        "spin_polarized, gamma_only+spin_polarized implemented, legacy-record-only "
+        f"(NOT available for new calculations; refused with {HSE06_SOC_CODE}): soc, "
+        "gamma_only+soc, soc+spin_polarized, gamma_only+soc+spin_polarized"
+    ) in flat
+    for stage in ("DOS", "Band Structure"):
+        section = capability_section(output, f"HSE06  {stage}")
+        available = section.split("available for new calculations:", 1)[1].split("implemented,", 1)[0]
+        assert "soc" not in available
+        assert f"refused with {HSE06_SOC_CODE}): soc" in section
+    assert (
+        f"closed: HSE06 + soc: legacy_record_only ({HSE06_SOC_CODE})"
+    ) in output
+    assert "phonon workflow restriction (phonons_require_nonmagnetic_pbe)" in output
+
+
+def test_compute_command_shows_experimental_capabilities_and_validation_statement(capsys):
+    cli.print_compute_capabilities(parse_capability_payload(json.dumps(capabilities_payload())))
+    output = capsys.readouterr().out
+    flat = " ".join(output.split())
+
+    assert "Experimental capabilities (outside the stage methodology above):" in output
+    assert "structure_search: Crystal structure search (USPEX)" in output
+    assert (
+        "status experimental; validation_status not_validated; methodology_status provisional"
+    ) in output
+    assert "Structure search is implemented but not validated" in flat
+    assert "Validation (as declared by BMD Compute):" in output
+    assert "status: not_asserted" in output
+    assert "claims: none" in output
+    assert "Implemented does not mean validated." in flat
+    # Nothing is ever promoted to validated.
+    assert "validation_status validated" not in output
+    assert "status: validated" not in output
+    assert "status validated" not in output
+
+
+def test_pair_without_declared_availability_is_not_presented_as_available(capsys):
+    payload = capabilities_payload()
+    payload["new_calculation_admission"]["modifier_availability"] = [
+        record
+        for record in payload["new_calculation_admission"]["modifier_availability"]
+        if (record["stage_type"], record["theory"]) != ("static", "hse06")
+    ]
+    capabilities = parse_capability_payload(json.dumps(payload))
+
+    assert new_calculation_modifier_availability(capabilities, "static", "hse06") is None
+    cli.print_compute_capabilities(capabilities)
+    flat = " ".join(capsys.readouterr().out.split())
+    # stage_modifier_support is never read as availability.
+    assert (
+        "HSE06 Static Energy implemented modifier sets (availability for new calculations "
+        "not declared by this BMD Compute producer): no modifiers, gamma_only, soc"
+    ) in flat
+
+
+@pytest.mark.parametrize(
+    ("mutate", "match"),
+    [
+        (lambda a: a.pop("modifier_availability"), "modifier_availability"),
+        (
+            lambda a: a["modifier_availability"].append(dict(a["modifier_availability"][0])),
+            "Duplicate",
+        ),
+        (
+            lambda a: a["modifier_availability"][0].update(stage_type="phonons"),
+            "not a declared capability",
+        ),
+        (
+            lambda a: a["modifier_availability"][0].update(available_for_new_calculations="soc"),
+            "available_for_new_calculations",
+        ),
+        (
+            lambda a: next(
+                r for r in a["modifier_availability"] if r["legacy_record_only"]
+            )["available_for_new_calculations"].append(["soc"]),
+            "both",
+        ),
+        (lambda a: a["closed_combinations"][0].pop("diagnostic_code"), "diagnostic_code"),
+        (
+            lambda a: a["closed_combinations"][0].update(available_for_new_calculations=True),
+            "available_for_new_calculations false",
+        ),
+    ],
+)
+def test_malformed_new_calculation_admission_is_rejected(mutate, match):
+    payload = capabilities_payload()
+    mutate(payload["new_calculation_admission"])
+
+    with pytest.raises(ComputeCapabilityError, match=match):
+        parse_capability_payload(json.dumps(payload))
+
+
+@pytest.mark.parametrize(
+    ("mutate", "match"),
+    [
+        (lambda p: p["experimental_capabilities"][0].pop("status"), "status"),
+        (lambda p: p["experimental_capabilities"].append(dict(p["experimental_capabilities"][0])), "Duplicate"),
+        (lambda p: p["validation"].update(claims=None), "claims"),
+        (lambda p: p.update(validation="none"), "validation"),
+    ],
+)
+def test_malformed_experimental_or_validation_sections_are_rejected(mutate, match):
+    payload = capabilities_payload()
+    mutate(payload)
+
+    with pytest.raises(ComputeCapabilityError, match=match):
+        parse_capability_payload(json.dumps(payload))
 
 
 def test_compute_command_states_when_modifier_support_is_not_declared(capsys):
@@ -269,7 +477,11 @@ def test_unknown_additive_runtime_fields_are_preserved():
 
     record = parse_runtime_environment_record(payload)
 
-    assert record.additional_fields == {"gpu_runtime": {"cuda": None}}
+    # Current Compute also emits plane_wave_cutoff_potcars; Agent preserves it as additive.
+    assert record.additional_fields == {
+        "gpu_runtime": {"cuda": None},
+        "plane_wave_cutoff_potcars": passed_record()["plane_wave_cutoff_potcars"],
+    }
 
 
 @pytest.mark.parametrize("version", [2, 0])
@@ -460,7 +672,7 @@ def test_v1_provenance_is_read_intentionally():
 
     assert record.provenance_contract == PROVENANCE_V1
     assert record.limitations == ()
-    assert record.provenance["bmd_compute"]["source"]["git_commit"] == COMPUTE_V1_COMMIT
+    assert record.provenance["bmd_compute"]["source"]["git_commit"] == COMPUTE_COMMIT
     assert custodian_policy_from_submission_record(record).available is True
 
 
@@ -581,5 +793,5 @@ def test_current_input_reference_representation_parses():
 
     assert {response.status for response in parsed} == {"ok", "unsupported", "error"}
     ok = [item["payload"] for item in data["references"] if item["payload"]["status"] == "ok"]
-    assert all(payload["producer"]["source"]["commit"] == COMPUTE_V1_COMMIT for payload in ok)
+    assert all(payload["producer"]["source"]["commit"] == COMPUTE_COMMIT for payload in ok)
     assert all(payload["reference_phase"] == "generated_pre_execution" for payload in ok)

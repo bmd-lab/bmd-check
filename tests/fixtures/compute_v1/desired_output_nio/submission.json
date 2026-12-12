@@ -54,6 +54,97 @@
       "partition": "leeburton-pool",
       "account": "power-leeburton-users_v2"
     },
+    "resource_selection": {
+      "policy": {
+        "id": "bmd_compute.automatic_resources",
+        "version": 2
+      },
+      "fields": {
+        "cpus": {
+          "source": "manual",
+          "value": 24,
+          "basis": "set manually"
+        },
+        "memory_gb": {
+          "source": "manual",
+          "value": 128,
+          "recommended": 32,
+          "basis": "set manually",
+          "deciding_stage": 1
+        },
+        "walltime": {
+          "source": "manual",
+          "value": "72:00:00",
+          "recommended": "01:00:00",
+          "basis": "set manually"
+        },
+        "queue": {
+          "source": "manual",
+          "value": "leeburton-pool"
+        }
+      },
+      "walltime_estimate": {
+        "policy": {
+          "id": "bmd_compute.automatic_resources",
+          "version": 2
+        },
+        "basis": "empirical_estimate",
+        "walltime": "01:00:00",
+        "walltime_seconds": 3600,
+        "estimated_seconds": 2207.46,
+        "workflow_overhead_seconds": 548.799,
+        "minimum_floor_applied": false,
+        "capped_at_qos_limit": false,
+        "stages": [
+          {
+            "index": 1,
+            "stage_type": "static",
+            "theory": "pbe",
+            "descriptors": {
+              "atoms": 8,
+              "electrons": 64.0,
+              "bands": 54,
+              "kpoints": 20,
+              "full_kpoint_mesh": false,
+              "fft_grid": [
+                36,
+                36,
+                36
+              ],
+              "encut_ev": 620.0,
+              "spin_polarized": true,
+              "soc": false,
+              "hybrid": false,
+              "meta_gga": false,
+              "dft_u": true,
+              "dispersion": false,
+              "descriptor": 1563028000.0,
+              "calculations": 1,
+              "degrees_of_freedom": 30,
+              "nsw": 0
+            },
+            "step_upper_seconds": 12.6561,
+            "scf_steps": 60,
+            "ionic_steps": 1,
+            "class": "calibrated",
+            "seconds": 1658.66
+          }
+        ],
+        "calibration": {
+          "dataset": "BMD Compute telemetry snapshot 2026-10-16",
+          "pbe_stages": 58,
+          "chemistries": 7,
+          "validation": "leave-one-chemistry-out: 31/31 held-out PBE runs covered",
+          "cpus": 24
+        },
+        "assumptions": {
+          "cpus": 24,
+          "safety_margin": 1.5,
+          "node_variability": "envelope covers every observed POWER node, including the slowest"
+        },
+        "explanation": "Empirical estimate: 1 PBE stage(s) inside the range calibrated on BMD Compute runs, sized from k-points, bands and FFT grid with a 1.5x safety margin and allowance for the slowest compute nodes."
+      }
+    },
     "structure": {
       "type": "pasted_text",
       "format": "poscar",
@@ -248,6 +339,7 @@
           }
         ]
       },
+      "omitted_treatments": [],
       "source": "backend.calculations.default_treatments"
     }
   },
@@ -280,7 +372,8 @@
     "key_file": null,
     "port": 22,
     "partition": "leeburton-pool",
-    "account": "power-leeburton-users_v2"
+    "account": "power-leeburton-users_v2",
+    "qos": "owner100d"
   },
   "resources": {
     "nodes": 1,
@@ -384,7 +477,7 @@
     "attempt_state": "/bmd-db/guest/logs/submission_attempts/00000000-0000-4000-8000-000000000201.json",
     "attempt_lock": "/bmd-db/guest/logs/submission_attempts/00000000-0000-4000-8000-000000000201.lock",
     "attempt_comment": "bmd_attempt:00000000-0000-4000-8000-000000000201",
-    "attempt_fingerprint": "9a445e6aec0c6725d298c67becec06ca91ec945e3ca1182235673bbadb043a75",
+    "attempt_fingerprint": "89e206a4409366b80b68f24efa6fc72a04fb61c0d01b5009291cec1b3675429c",
     "identity_token": "eyJhdHRlbXB0X2lkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMjAxIiwicnVuX3RpbWVzdGFtcCI6IjIwMjYxMDAxLTA5MDAwMCIsInZlcnNpb24iOjF9.HLilrfDD5HWQmx6FsZthO53kwn06c0Ii7QYDLMPKvt4"
   },
   "provenance": {
@@ -392,7 +485,7 @@
     "bmd_compute": {
       "source": {
         "status": "available",
-        "git_commit": "a746155b487f903a167eca6b3c92e860aaf8c7f5",
+        "git_commit": "f428ed065a42cd2037de94f46f590de4495debcb",
         "dirty": false,
         "state": "clean",
         "dirty_paths_count": 0
@@ -402,48 +495,88 @@
         "scope": "BMD Compute packaged Python runtime source",
         "package_dir": "backend",
         "hash_algorithm": "sha256",
-        "files_count": 40,
+        "files_count": 80,
         "manifest": {
           "__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
           "calculations/__init__.py": "389ebaacfb30af70aafe74fccc971b1dcbb9ace674bc43a046c2d2262ce878a4",
+          "calculations/admission.py": "14da147a964e756f4b0a003a9ea47bf2e0651ab0b29d201f3d58500fbacecd8e",
+          "calculations/automatic_resources.py": "8ed885123b31b5914bcb2258878786a932312f6bf0ea9434a3ee996d13417b5a",
           "calculations/builder.py": "6b44cac8c24a45c4aae1a0e7124ab0d459eb5fcf8ba0d9ce666cc8d15893ba90",
-          "calculations/capabilities.py": "611a8c338f5de587ac0459cc68fb22dc688ed60799afd373f515f4311a6617b2",
-          "calculations/custodian_policy.py": "07bba1733258b1aa26c8b755d2fa8ca17b326e55a269ae7d9a74955d9ab0002d",
-          "calculations/default_treatments.py": "1b66802556dd6f6052e0d81de721fe529a00d1624b9d115a8e9391148ad1a387",
+          "calculations/capabilities.py": "cb022cc9930743c51283573a1c981fd8d1918b790c10faa4ba95da32dfdf61bd",
+          "calculations/custodian_policy.py": "47014abf32e14ed6cd8fcbedb495dd65f19c2051f96e7a8db2be9d91a513f34f",
+          "calculations/default_treatments.py": "2886d1d0756fc49027f7d3b874d3d1d1c8df36f5cce7099546acf91b83eac5ce",
           "calculations/dft_u_policy.py": "ea5ffa12fb859f6babf5cb2fdaf60bf8592715cbcc1627731e0e481d7a7c6ce8",
           "calculations/dispersion.py": "14a3ffdf03b0485f9a9d4aebb4dde119b1a4c3de62e93437df7cb025752a21e1",
+          "calculations/geometry_convergence.py": "990bac70be9ad7ef27929a048ccad460d26db6b9db32e3d888cfeda5a0147aa7",
+          "calculations/geometry_convergence_jobs.py": "4f671a2487c3379d6935624f0c60cf29ec8adb71e4b9c778529a5811262797ff",
+          "calculations/geometry_relaxation.py": "c41133f7489a9764bbea9714ab4f97aa54ef11f61791aaec4ee544207f3d62f1",
           "calculations/hse_band_kpoints.py": "9e7bf23d4711df15b09b7f0d26ab72384cbc341cdecb910c15187c455fd39cf5",
-          "calculations/input_reference.py": "013c5d9b358fd748dd2dab9fc41e226c3af1d7d5bd8af3943b18d42148afb3cd",
-          "calculations/method_considerations.py": "5d57ebc089c78e288b9e73d80bf2e7a8b8f04723adf5910f27144a9077f4bcbb",
-          "calculations/models.py": "aeb0cbaf8972ebcf02dfc75967ef3420562fd4345a523c133813f9d23013c7d0",
-          "calculations/potcar_record.py": "fb9452ac3e06962040f64a778fd7af81ff47f3f3e85f382f2778a22340da7cf7",
-          "calculations/registry.py": "785dcf712d313f86fbb9b107ae9d4180f962bf98015f9256f214b824642599c2",
+          "calculations/hse_band_sigma.py": "487a58baa6f90f06ec8a5c33c21120db52238ce323d5dc064971076da57c89e5",
+          "calculations/input_reference.py": "51fe881c34d2bd9d054c24e2b02a1b441e94d163016e5017569990881a07e561",
+          "calculations/method_considerations.py": "26deaad06ee5e0e2ad57a06dc64503f8f70430ac9340492d1bc79daa64df1256",
+          "calculations/models.py": "9766b12d84558a443951b9544211bd250bbcabf71fe3aeef2273dcc10125351e",
+          "calculations/potcar_enmax_metadata.py": "ef4792a85eef80f2f6a124519c1f25fad9914c6be22e21f1adc278b2acb8ae0d",
+          "calculations/potcar_record.py": "e3ce052a9970358e75b5c12918feb3005b566c4616c019011ead100a9559f4c2",
+          "calculations/registry.py": "e3bbe9de3fca1804b6e5ce613e626eb9ecf0776a418575b7628bbcdb16bc8bad",
           "calculations/resource_policy.py": "c1020c11dfd07541e782dab3d3b6f91b1c91b06ac91827d24beb310cc593857b",
-          "calculations/resources.py": "3c5f2f18df710987d510498747e61069fcb8dd854e6a9a0e2bd335b96cc6186c",
-          "calculations/theory_policy.py": "eaaa29df0d5046b93a6a36e037c26cfb97a48df9560cf6dc6711971c0dfba827",
-          "calculations/vasp_stage_definitions.py": "1c612b938b033118f827579d821faa04d9d1811c4c8bc6d4387e42ef8dcb9bcf",
-          "config.py": "643388f55d7b7445fcaf0565751f308a179d0351fc3ddae589b19bd4e7587c9c",
-          "execution.py": "4d2c0810bc52006a9d4ebe37e6faea54da0c25115aba22983e4686b5e34d79dd",
-          "generated_inputs.py": "d98ee622a7fe815cd04c781d5bc8bbaac09a69bd0f3e6c6a1f1666c4687de47f",
-          "monitoring.py": "00ab482935b5aa740ae667869dbc955f420e40ebc65fbc112a91b728d5fab16c",
-          "paramiko_remote.py": "70d8ac8ffcd55f15383560aee192f89148fb8f307ce6b77339cb8d444daec6f1",
+          "calculations/resources.py": "bc901e25cdfe4e1556b51091b94ca5fafbf1d4609c72279eed7e356c1d751f49",
+          "calculations/stage_materialization.py": "065a34ea920ac8d898e8c8106a32d9913cc50b49d36c294583b180fefb6b949f",
+          "calculations/structure_constraints.py": "1624f94f240b27c4427cdc42000944d37504eab21ddec2ddaaed8bc1c3a43811",
+          "calculations/theory_policy.py": "63134d41c8f6c99a4052cfba3cb1d4ef42e3f1a066d1fe98cb71974c7394b3c2",
+          "calculations/vasp_stage_definitions.py": "3082d8534675be0e1fe458e894d84e25323475927ce7cf21cce92e7590864827",
+          "config.py": "c559ddd2d891e0dfb784e30bfcf0ca69c815f11f1c3b636ac1eac8f83a028b63",
+          "execution.py": "82111d1cdd1f6f661ecf517b6d9ceaec95d78bf140343529cc4373e3170ec8e7",
+          "generated_inputs.py": "fa93cf2fdd483587a07859a21f914b06a7676256b36193c9401c8e9cb1b11cd1",
+          "monitoring.py": "97c6e6363f406e2760c6401ebe1c927e14be7c574accc59b589539cbcb5b335a",
+          "paramiko_remote.py": "35a3fa5edba6040857f09c487d5bacaa072b75c836cfcd11bbabf478f902b973",
           "parser.py": "9eebee9d842f05682d13acb4949152396d0a07eb1ad9abbab35c4540ea46c6e4",
-          "provenance.py": "73ddcdc2dbeed78edb20ac74034968a7ccb06b3115cb68e6921c147c2c614277",
-          "remote.py": "22d7f9296f77e10c1f3be1e2d6d74a0d2915ff53b6cb61badbba878b9f2efc9e",
+          "phonons/__init__.py": "78b52455b2391845a33b21865de52842302eb0d8a4d40307ad5423d45a345a2d",
+          "phonons/plan.py": "beb4d787e53b4135657408511832c9e47d9d78fc2ead5d5e05f2ba18f81fa84e",
+          "phonons/policy.py": "9d0a2afab828eca88b5d2ab4e97b13cb67c512658da6bc0ecbfb9d9b168b4d78",
+          "phonons/records.py": "2cfdf677f6bbc59d38b81e32ff42627fb8308812ab01accecd1f6898b7d60f39",
+          "phonons/task_set.py": "1d9da1d8b00fe1160f3ad3c090371a13c24d5559601b042e58896eb486fffc1b",
+          "phonons/workflow.py": "dad245a7ffd415b737a253a7e476621e1ecbf491b20b049d8c8051c25e02d021",
+          "phonons/working_structure.py": "e150f16f48e56bf4c68767dde2fdc69f093b6e246302bfe206c583c941eaecb3",
+          "provenance.py": "1c19759fae9e0e2d4d742ec003a58734a16897ba5a8f16a39d5e5fd7906e0570",
+          "remote.py": "92c3bf8e58f9b26bd703e2f45d0e57ba3491f00b77f5d33ae3c94e081e854b23",
           "remote_preparation.py": "44255dcde4cf04581335b8db2890946f647c6daa68c81557cf449ba4e24f702e",
-          "remote_result_parser.py": "379850d2249925a39bcc6be8ef98777ed83b72349ab9d426351e11406ea588cf",
+          "remote_result_parser.py": "c38f7ce205bf4d783d3c1d8e88fec7666b7b016364f9eb8f697e35896a8b98a4",
           "remote_runtime.py": "fd863be4ce433ba88ad605ea463f8da08cc32356417691ecb5aee82717a292e9",
           "remote_submission.py": "75b288699ce2862ac6ec78faca46b245fe016b72f0d98353fd8c9962748d9196",
-          "results.py": "f09d56f5849bb87afd655b4c664e0e1a12913dc7534293ca75e27a08a1da1010",
+          "results.py": "689733085014fd0ef4afa69548007004e715c04c5195a013769ae93e51738223",
           "run_records.py": "398aa58b13eb5bfebc705eac664d4a1a97c439f7af851e82f5250a5be813a82a",
-          "runtime_environment.py": "cf56f47617d2b450bfdf1de07414ae5b82b94c49bfd58a640ff9907b282f7d89",
-          "runtime_package.py": "e2267c8c9d9d2ef7d06e4f6a00ccf846759cb6a54c8ad92f0d01e8fdd8efadf3",
+          "runtime_environment.py": "6c46e8ee253a503575f350a5ccdc915c8ac692f1287ca35b4d14000a47b0e302",
+          "runtime_package.py": "6e185cdfc13c57853b78e761e88d7797356028357fe13cc51d40dc98007fdc84",
+          "runtime_package_guard.py": "32aac0df561a490eb9fa0666efa32021f1a9914576c7eb8f51c65d409da0cf4c",
+          "secure_remote_read.py": "cf0c200827a33864d710d3ea73304b853bca0eb594b11f87ae62516b55795d5d",
+          "stage_task_set.py": "468db70caaef22c9863aed82d74fed2a9b8c0f112411fd4b8a461f6a8c2a4baf",
           "structure_dimensionality.py": "6c43e112e8628a0a4e13979e6917ecf8c52227e315dad85b4cecab380813c265",
-          "submission.py": "2de62fc4247de5269b57a749ec8bf7dd819a1b778bddc2d8aa2c245f8392f3e0",
+          "structure_search/__init__.py": "baeeb4a499d342651202c073dcd10e48cd4cf1977eeca852498ad3b6efd25b8b",
+          "structure_search/admission.py": "1cc21a0fe1d6d21a16e8053ed23d69e9ee9d5b752a55efcc98cf1c541143403a",
+          "structure_search/bridge/__init__.py": "8562c1de6ae8ee2e8dc2206c50c530d2e250039500add4909a636d7f2d76fd00",
+          "structure_search/bridge/bmd_bridge.sh": "75c8edde74775363570050a12334a3aa25943129759240296dd4ee7cb1c16887",
+          "structure_search/bridge/evidence_archive.py": "51615d9929c8a53efaa759fd7d06e7f2a183b824c6e70d8194a819d612584f37",
+          "structure_search/bridge/launcher.py": "ceb74029c5df66d24a017d2d11153284ada41581430454ef25caea8bccf593db",
+          "structure_search/bridge/master.py": "34539a16a467b8f6c3b32d883e9fb60e4e51acd521523d1545a6096c23445b1a",
+          "structure_search/bridge/protocol.py": "1a90c8b2fa883553c359cdf40fbed68a2a4c59978db438a6acc993b98ad60a8a",
+          "structure_search/incar_policy.py": "04b855f838fa014d192da4b43dc787f61a31fa5c6101c03b6361f2604c863691",
+          "structure_search/input_writer.py": "6da07a9e5c26164035be84251e50eb63a7045f477649fdc334a8edf06809c0e5",
+          "structure_search/job.py": "90ed27f42246f97d2005fb224dc9121646d403a6f90d0b0e1a087de0335a39b9",
+          "structure_search/lifecycle.py": "149164849e130c1a209cf839544b303e22701943069431014459cb5ae8df1ca5",
+          "structure_search/planning.py": "3e89fde0f634e3f0d0c085f851f44f03c56f4f11d2f5c23629af6c968758ea0a",
+          "structure_search/potcar.py": "fd9daf39ce4618ef8f8478d9bb17f1cfb293cc883118d370b371e110ba85b56a",
+          "structure_search/prediction_plan.py": "4d96365ebca7e2d4823cb8e7a037ccad25ab59517b9fbc1bc496d971bd2af27d",
+          "structure_search/results.py": "4437a509ff686c8e8fb685c8febb49e6af482eb2d93eadb15756b6014263d00a",
+          "structure_search/runtime.py": "f138aa7aac63bd93f1b5af6d9cc5804b03128e5a7ca88d703c066aa45370bbd8",
+          "structure_search/search_plan.py": "9a0d1f3af567723e4dfab6d4e52088855907f6e5c3d9b1a8f204504922ef7ac0",
+          "structure_search/spec.py": "13a4e1defebe7fe237c7839f4cbeb799ff0628ab687749cf3055e86c2d31b1f7",
+          "structure_search/staging.py": "8626d609acd1b789c9d8de3e0a9ac7c0ab2a6d5a4958dc67b51bbf1f38d5b136",
+          "structure_search/step_validity.py": "38bef35e95eb761ecc3bb76be65214206856656ed7f2ca6b39def7404b4cf158",
+          "submission.py": "0b2a6475eb523e8745ed8392b4d32a17ae6be8832f675f871398f40a7f17a8c1",
           "summary.py": "90ecf1fa0ee668c5d54611c4fcb23535a6fff4a1e80c46fc043f25aba9f8c960",
-          "workflow_results.py": "b0eac8694aba457e6bc053137de080bafa65e818873915bba23a8dccb11f5673",
+          "workflow_results.py": "03f46abe6e07b9e8e8a39b5fb7a1c4a06237086fe57e088eb3c5bea0d85d8af3",
           "workflow_summary.py": "cee07aca2712425ab65bdec879903f22aba0238fe90edf0af9d6df00e143de9f",
-          "workflows.py": "6a87ba4ffdca3a200593ab66d41790720d265c433c47e79c803b07229e5bea5e"
+          "workflows.py": "9552cfddbb8c7f22b41aa5fd673f2f938733815e5e00617a693434b382e90f22"
         }
       }
     },
@@ -465,7 +598,10 @@
           "pydantic": "2.13.4",
           "pydantic-settings": "2.14.2",
           "maggma": "0.74.0",
-          "ruamel.yaml": "0.19.1"
+          "ruamel.yaml": "0.19.1",
+          "phonopy": "4.8.1",
+          "seekpath": "2.1.0",
+          "bmd-agent": "0.2.0"
         }
       },
       "remote_execution": {
@@ -485,7 +621,10 @@
           "pydantic": "captured by the remote runner at execution time",
           "pydantic-settings": "captured by the remote runner at execution time",
           "maggma": "captured by the remote runner at execution time",
-          "ruamel.yaml": "captured by the remote runner at execution time"
+          "ruamel.yaml": "captured by the remote runner at execution time",
+          "phonopy": "captured by the remote runner at execution time",
+          "seekpath": "captured by the remote runner at execution time",
+          "bmd-agent": "captured by the remote runner at execution time"
         },
         "record": "/bmd-db/guest/flows/vasp_run_custom_workflow-20261001-090000/runtime_environment.json",
         "record_schema": "bmd_compute.runtime_environment",
@@ -814,6 +953,7 @@
             }
           ]
         },
+        "omitted_treatments": [],
         "source": "backend.calculations.default_treatments"
       },
       "stage_order": [
@@ -1042,8 +1182,8 @@
         "builder": "backend.submission.build_sbatch_script",
         "encoding": "utf-8",
         "hash_algorithm": "sha256",
-        "sha256": "1594959c2b28c37915ba5a112a1f87e6f5b540dd31acc3a84c175559ce309fd3",
-        "size_bytes": 14416
+        "sha256": "c41aee1e97aae136d635a713a09cece695b3ccccd93b5384f94f131ef12f8c17",
+        "size_bytes": 26557
       }
     }
   }

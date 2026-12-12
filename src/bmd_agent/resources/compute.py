@@ -59,6 +59,51 @@ class ComputeCapabilities:
         support = self.payload.get("stage_modifier_support")
         return None if support is None else tuple(support)
 
+    @property
+    def new_calculation_admission(self) -> Mapping[str, Any] | None:
+        """Compute's admission policy for new calculations, or None if not declared.
+
+        When present, it (not ``stage_modifier_support``) says which implemented
+        modifier sets a new calculation may use. Historical payloads predate it.
+        """
+
+        return self.payload.get("new_calculation_admission")
+
+    @property
+    def experimental_capabilities(self) -> tuple[Mapping[str, Any], ...] | None:
+        """Compute's implemented capabilities outside its stage methodology, if declared."""
+
+        records = self.payload.get("experimental_capabilities")
+        return None if records is None else tuple(records)
+
+    @property
+    def validation(self) -> Mapping[str, Any] | None:
+        """Compute's statement of what the payload asserts about validation, if declared."""
+
+        return self.payload.get("validation")
+
+    @property
+    def release_identity(self) -> Mapping[str, Any] | None:
+        """Compute's release identity of the source checkout, if declared."""
+
+        return self.payload.get("release_identity")
+
+
+@dataclass(frozen=True)
+class LegacyRecordOnlyModifierSet:
+    """An implemented modifier set Compute refuses for every new calculation."""
+
+    modifiers: frozenset[str]
+    diagnostic_codes: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class NewCalculationModifierAvailability:
+    """Compute's declared new-calculation availability for one stage/theory pair."""
+
+    available_for_new_calculations: tuple[frozenset[str], ...]
+    legacy_record_only: tuple[LegacyRecordOnlyModifierSet, ...]
+
 
 def inspect_compute_capabilities(
     repository: GitRepositoryResource,
@@ -162,6 +207,49 @@ def supported_modifier_combinations(
     return None
 
 
+def new_calculation_modifier_availability(
+    capabilities: ComputeCapabilities,
+    stage_type: str,
+    theory: str,
+) -> NewCalculationModifierAvailability | None:
+    """Return Compute's new-calculation modifier availability for one stage/theory pair.
+
+    Returns None when the producer does not declare ``new_calculation_admission``
+    (historical payloads) or does not list the pair. Every set comes verbatim from
+    ``new_calculation_admission.modifier_availability``; a legacy-record-only set
+    carries the diagnostic codes of the ``closed_combinations`` entries whose
+    theory and modifier it contains. Agent never derives availability from
+    ``stage_modifier_support`` or from any descriptive text.
+    """
+
+    admission = capabilities.new_calculation_admission
+    if admission is None:
+        return None
+    for record in admission.get("modifier_availability", ()):
+        if record["stage_type"] != stage_type or record["theory"] != theory:
+            continue
+        closed = admission.get("closed_combinations", ())
+        legacy = []
+        for combination in record["legacy_record_only"]:
+            modifiers = frozenset(combination)
+            codes = tuple(
+                dict.fromkeys(
+                    entry["diagnostic_code"]
+                    for entry in closed
+                    if entry["theory"] == theory and entry["modifier"] in modifiers
+                )
+            )
+            legacy.append(LegacyRecordOnlyModifierSet(modifiers, codes))
+        return NewCalculationModifierAvailability(
+            available_for_new_calculations=tuple(
+                frozenset(combination)
+                for combination in record["available_for_new_calculations"]
+            ),
+            legacy_record_only=tuple(legacy),
+        )
+    return None
+
+
 def _validate_payload(payload: Mapping[str, Any]) -> None:
     schema_version = payload.get("schema_version")
 
@@ -186,6 +274,20 @@ def _validate_payload(payload: Mapping[str, Any]) -> None:
                 for record in payload["capabilities"]
             },
         )
+    if payload.get("new_calculation_admission") is not None:
+        _validate_new_calculation_admission(
+            _required_mapping(payload, "new_calculation_admission"),
+            {
+                (record["stage_type"], record["theory"])
+                for record in payload["capabilities"]
+            },
+        )
+    if payload.get("experimental_capabilities") is not None:
+        _validate_experimental_capabilities(_required_list(payload, "experimental_capabilities"))
+    if payload.get("validation") is not None:
+        _validate_validation(_required_mapping(payload, "validation"))
+    if payload.get("release_identity") is not None:
+        _required_mapping(payload, "release_identity")
 
 
 def _validate_source(source: Mapping[str, Any]) -> None:
@@ -284,6 +386,82 @@ def _validate_stage_modifier_support(
                 f"BMD Compute stage_modifier_support[{index}].supported_modifier_combinations "
                 "must be a list of lists of modifier names."
             )
+
+
+def _is_modifier_set_list(value: Any) -> bool:
+    return isinstance(value, list) and all(
+        isinstance(combination, list)
+        and all(isinstance(item, str) and item for item in combination)
+        for combination in value
+    )
+
+
+def _validate_new_calculation_admission(
+    admission: Mapping[str, Any],
+    capability_pairs: set[tuple[str, str]],
+) -> None:
+    label = "BMD Compute new_calculation_admission"
+    availability = admission.get("modifier_availability")
+    if not isinstance(availability, list):
+        raise ComputeCapabilityError(f"{label}.modifier_availability must be a list.")
+    seen: set[tuple[str, str]] = set()
+    for index, record in enumerate(availability):
+        mapping = _as_mapping(record, f"new_calculation_admission.modifier_availability[{index}]")
+        key = (_required_str(mapping, "stage_type"), _required_str(mapping, "theory"))
+        if key in seen:
+            raise ComputeCapabilityError(
+                f"Duplicate {label}.modifier_availability record: {key[0]!r}/{key[1]!r}"
+            )
+        if key not in capability_pairs:
+            raise ComputeCapabilityError(
+                f"{label}.modifier_availability names a stage/theory pair that is not "
+                f"a declared capability: {key[0]!r}/{key[1]!r}"
+            )
+        seen.add(key)
+        for field in ("available_for_new_calculations", "legacy_record_only"):
+            if not _is_modifier_set_list(mapping.get(field)):
+                raise ComputeCapabilityError(
+                    f"{label}.modifier_availability[{index}].{field} "
+                    "must be a list of lists of modifier names."
+                )
+        available = {frozenset(item) for item in mapping["available_for_new_calculations"]}
+        if any(frozenset(item) in available for item in mapping["legacy_record_only"]):
+            raise ComputeCapabilityError(
+                f"{label}.modifier_availability[{index}] lists a modifier set as both "
+                "available for new calculations and legacy-record-only."
+            )
+
+    closed = admission.get("closed_combinations", [])
+    if not isinstance(closed, list):
+        raise ComputeCapabilityError(f"{label}.closed_combinations must be a list.")
+    for index, record in enumerate(closed):
+        mapping = _as_mapping(record, f"new_calculation_admission.closed_combinations[{index}]")
+        for field in ("diagnostic_code", "theory", "modifier", "status"):
+            _required_str(mapping, field)
+        if mapping.get("available_for_new_calculations") is not False:
+            raise ComputeCapabilityError(
+                f"{label}.closed_combinations[{index}] must declare "
+                "available_for_new_calculations false."
+            )
+
+
+def _validate_experimental_capabilities(records: list[Any]) -> None:
+    seen: set[str] = set()
+    for index, record in enumerate(records):
+        mapping = _as_mapping(record, f"experimental_capabilities[{index}]")
+        identifier = _required_str(mapping, "id")
+        _required_str(mapping, "status")
+        if identifier in seen:
+            raise ComputeCapabilityError(
+                f"Duplicate BMD Compute experimental capability: {identifier!r}"
+            )
+        seen.add(identifier)
+
+
+def _validate_validation(validation: Mapping[str, Any]) -> None:
+    _required_str(validation, "status")
+    if not isinstance(validation.get("claims"), list):
+        raise ComputeCapabilityError("BMD Compute validation.claims must be a list.")
 
 
 def _required_mapping(payload: Mapping[str, Any], key: str) -> Mapping[str, Any]:

@@ -301,8 +301,16 @@ bmd-check reads bmd-compute's versioned records; it does not recompute them.
   workflows, which automatic treatments bmd-compute applied (including the frozen
   automatic DFT+U record). bmd-check never infers automatic treatments from stage
   modifiers; bmd-compute does not separately record Custom workflows.
-- The capability payload's `stage_modifier_support` is shown by
-  `bmd-check compute` exactly as bmd-compute declares it.
+- Capability payload modifier sets are shown by `bmd-check compute` exactly as
+  bmd-compute declares them. When the payload carries
+  `new_calculation_admission`, each stage/theory pair lists the sets
+  *available for new calculations* separately from sets that are implemented
+  but *legacy-record-only* (for example HSE06 + SOC), with bmd-compute's
+  diagnostic code; `stage_modifier_support` alone is never presented as
+  availability. Older payloads without that section keep the "accepted
+  modifier sets" listing. `experimental_capabilities` (with their status) and
+  the `validation` statement are shown read-only; bmd-check never reports a
+  capability as validated.
 
 Unsupported major versions of these records (and of the submission
 `provenance` block) are reported as unsupported rather than read under v1
